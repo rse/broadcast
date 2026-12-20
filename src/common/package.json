@@ -37,6 +37,12 @@
         "luxon":                            "3.7.2",
         "@types/luxon":                     "3.7.6"
     },
+    "upd": [
+        "!typescript",
+        "!eslint",
+        "!@eslint/js",
+        "!@stylistic/eslint-plugin"
+    ],
     "scripts": {
         "start":                            "stx -v4 -c etc/stx.conf"
     }

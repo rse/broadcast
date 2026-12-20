@@ -96,6 +96,7 @@
         "!typescript",
         "!eslint",
         "!@eslint/js",
+        "!@stylistic/eslint-plugin",
         "!@nlpjs/core",
         "!@nlpjs/lang-en",
         "!@nlpjs/lang-de",

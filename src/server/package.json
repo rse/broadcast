@@ -64,7 +64,12 @@
     "upd": [
         "!typescript",
         "!eslint",
-        "!@eslint/js"
+        "!@eslint/js",
+        "!@stylistic/eslint-plugin",
+        "!@nlpjs/core",
+        "!@nlpjs/lang-en",
+        "!@nlpjs/lang-de",
+        "!@nlpjs/sentiment"
     ],
     "scripts": {
         "start":                            "stx -v4 -c etc/stx.conf"
