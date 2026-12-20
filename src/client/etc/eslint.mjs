@@ -33,6 +33,7 @@ export default [
     ...pluginTS.configs.stylistic,
     ...stripObsoleteStylistic(pluginStd({
         ignores: pluginStd.resolveIgnoresFromGitignore(),
+        files:   [ "**/*.ts", "**/*.vue" ],
         noJsx:   true
     })),
     ...pluginVue.configs["flat/recommended"],

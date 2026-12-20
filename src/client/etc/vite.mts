@@ -9,6 +9,12 @@ import VuePlugin         from "@vitejs/plugin-vue"
 import TailwindPlugin    from "@tailwindcss/vite"
 import { nodePolyfills } from "vite-plugin-node-polyfills"
 import SvgLoader         from "vite-svg-loader"
+import { fileURLToPath } from "node:url"
+
+/*  resolve the polyfill shims to absolute paths, as npm may nest the plugin (next to Vite)
+    under "src/client/node_modules", where dependencies in "node_modules" cannot resolve it  */
+const shim = (name: string) =>
+    fileURLToPath(import.meta.resolve(`vite-plugin-node-polyfills/shims/${name}`))
 
 export default Vite.defineConfig(({ command, mode }) => ({
     logLevel: "info",
@@ -21,7 +27,15 @@ export default Vite.defineConfig(({ command, mode }) => ({
         nodePolyfills({
             include: [ "events", "stream", "path", "fs", "os", "buffer" ],
             globals: { Buffer: true, process: true }
-        })
+        }),
+        {
+            name:    "node-polyfills-shims",
+            enforce: "pre",
+            resolveId (id: string) {
+                const m = id.match(/^vite-plugin-node-polyfills\/shims\/(buffer|global|process)\/?$/)
+                return m ? shim(m[1]) : null
+            }
+        }
     ],
     css: {
         devSourcemap: mode === "development"

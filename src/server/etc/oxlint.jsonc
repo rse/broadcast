@@ -138,6 +138,7 @@
         "no-shadow":                          "off",
         "require-unicode-regexp":             "off",
         "no-nodejs-modules":                  "off",
-        "max-nested-calls":                   "off"
+        "max-nested-calls":                   "off",
+        "one-var":                            "off"
     }
 }

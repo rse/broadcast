@@ -19,13 +19,13 @@
         "src/server"
     ],
     "devDependencies": {
-        "@rse/stx":                         "1.1.6",
-        "@rse/specbook":                    "1.5.2",
+        "@rse/stx":                         "1.1.7",
+        "@rse/specbook":                    "1.6.7",
         "shx":                              "0.4.0",
         "delay-cli":                        "3.0.0",
         "patch-package":                    "8.0.1",
-        "concurrently":                     "10.0.4",
-        "@dotenvx/dotenvx":                 "2.19.0"
+        "concurrently":                     "10.1.0",
+        "@dotenvx/dotenvx":                 "2.38.2"
     },
     "overrides": {
         "@stylistic/eslint-plugin":         "5.10.0",
@@ -33,12 +33,12 @@
             "@stylistic/eslint-plugin":     "5.10.0"
         },
         "stylelint-stylus":                 { "stylelint":  ">=17.0.0" },
-        "mqtt":                             "5.15.2",
-        "mqtt-plus":                        "1.4.25",
+        "mqtt":                             "5.18.0",
+        "mqtt-plus":                        "1.4.28",
         "stylus":                           "0.64.0",
         "shx":                              "0.4.0",
         "glob":                             "13.0.6",
-        "@esbuild-kit/esm-loader":          "npm:tsx@4.23.1"
+        "@esbuild-kit/esm-loader":          "npm:tsx@4.23.16"
     },
     "allowScripts": {
         "typopro-web":                      true,
