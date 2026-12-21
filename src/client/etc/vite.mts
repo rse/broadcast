@@ -15,6 +15,25 @@ import { fileURLToPath } from "node:url"
     under "src/client/node_modules", where dependencies in "node_modules" cannot resolve it  */
 const shim = (name: string) =>
     fileURLToPath(import.meta.resolve(`vite-plugin-node-polyfills/shims/${name}`))
+const shimRe = /^vite-plugin-node-polyfills\/shims\/(buffer|global|process)\/?$/
+
+/*  rewrite the bare polyfill shim targets of an alias set (in object or array form)
+    to absolute paths, as the dependency optimizer (Rolldown) resolves them on its own  */
+const absolutize = (alias: unknown) => {
+    const fix = (value: unknown) => {
+        const m = typeof value === "string" ? value.match(shimRe) : null
+        return m ? shim(m[1]) : value
+    }
+    if (Array.isArray(alias)) {
+        for (const entry of alias as Array<Record<string, unknown>>)
+            entry.replacement = fix(entry.replacement)
+    }
+    else if (typeof alias === "object" && alias !== null) {
+        const map = alias as Record<string, unknown>
+        for (const key of Object.keys(map))
+            map[key] = fix(map[key])
+    }
+}
 
 export default Vite.defineConfig(({ command, mode }) => ({
     logLevel: "info",
@@ -32,13 +51,23 @@ export default Vite.defineConfig(({ command, mode }) => ({
             name:    "node-polyfills-shims",
             enforce: "pre",
             resolveId (id: string) {
-                const m = id.match(/^vite-plugin-node-polyfills\/shims\/(buffer|global|process)\/?$/)
+                const m = id.match(shimRe)
                 return m ? shim(m[1]) : null
+            },
+            config: {
+                order: "post",
+                handler (config) {
+                    absolutize(config.resolve?.alias)
+                    absolutize(config.optimizeDeps?.rolldownOptions?.resolve?.alias)
+                }
             }
         }
     ],
-    css: {
-        devSourcemap: mode === "development"
+    dev: {
+        sourcemap: {
+            js:  true,
+            css: mode === "development"
+        }
     },
     server: {
         proxy: {
