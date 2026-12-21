@@ -66,21 +66,25 @@ export default class Service {
         })
         await new Promise<void>((resolve, reject) => {
             const timeout = 10 * 1000
+            let lastError: Error | null = null
             const timer = setTimeout(() => {
                 mqtt.off("error", onError)
                 mqtt.off("connect", onConnect)
                 mqtt.end(true)
-                reject(new Error(`timeout of ${timeout}ms while connecting to MQTT broker`))
+                const reason = lastError === null ? "" : ` (last error: ${lastError.message})`
+                reject(new Error(`timeout of ${timeout}ms while connecting to MQTT broker${reason}`))
             }, timeout)
             const onConnect = () => {
                 clearTimeout(timer)
                 mqtt.off("error", onError)
                 resolve()
             }
+
+            /*  tolerate errors until the timeout, as the MQTT.js reconnect
+                retries while the broker is still not available  */
             const onError = (err: Error) => {
-                clearTimeout(timer)
-                mqtt.off("connect", onConnect)
-                reject(err)
+                lastError = err
+                this.log.write("warning", `MQTT broker connection error (retrying): ${err.message}`)
             }
             mqtt.on("error",   onError)
             mqtt.on("connect", onConnect)
