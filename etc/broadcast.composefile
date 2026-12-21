@@ -20,7 +20,7 @@ services:
     #   the ingress: NFTables router, HAProxy reverse proxy,
     #   Mosquitto broker and Junction gateway in a single container
     junction:
-        image:          ghcr.io/rse/junction:0.9.10-20260727
+        image:          ghcr.io/rse/junction:0.9.10-20261221
         container_name: broadcast-${BROADCAST_INSTANCE:-dv}-junction
         restart:        always
         command:        [ "-L", "info", "-c", "/app/etc/junction-server.yaml", "-e", "/app/etc/.env" ]
