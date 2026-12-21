@@ -9,7 +9,7 @@ admins:
 
     - email: maximilian.marsch@msg.group
       token: XXX-XXX
-    - ralf.engelschall@msg.group 
+    - email: ralf.engelschall@msg.group
       token: XXX-XXX
 
 iframe:
