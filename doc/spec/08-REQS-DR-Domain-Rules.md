@@ -1,6 +1,6 @@
 ---
 Created:  2026-06-18 10:18
-Modified: 2026-09-14 16:20
+Modified: 2026-12-21 15:55
 ---
 
 #   REQS: Domain Rules (DR)
@@ -30,33 +30,75 @@ access to an [[TERM:Event]] only according to the first matching case:
 
 1.  The email of the [[TERM:User]] is on the [[TERM:Access List]] of the [[TERM:Event]]: access is granted.
 2.  The email of the [[TERM:User]] matches the access email pattern of the [[TERM:Event]]: access is granted.
-3.  The [[TERM:Event]] allows anonymous access: access is granted.
 
 Otherwise the [[TERM:User]] MUST NOT be granted access, BECAUSE access must be limited to the audience the organizer
 intends.
 
-##  RULE: Single Active Channel {{single-channel}}
+##  RULE: Anonymous Viewing Without Login {{anonymous-viewing}}
+
+-   CATEGORY:   Constraint
+-   SOURCE:     Business
+-   GOVERNS:    [[TERM:event]], [[TERM:attendee]]
+-   CONSTRAINS: [[REQUIREMENT:authentication]]
+
+When an [[TERM:Event]] allows anonymous access, a visitor without any login MUST be able to watch its stream but MUST
+NOT send, like, or edit any [[TERM:Message]], BECAUSE public events accept unauthenticated viewers while interaction
+needs an identity the [[RULE:access-grant]] admitted.
+
+##  RULE: Single Watched Channel per Viewer {{single-channel}}
+
+-   CATEGORY:   Constraint
+-   SOURCE:     Domain
+-   GOVERNS:    [[TERM:channel]], [[TERM:attendee]], [[TERM:event]]
+-   CONSTRAINS: [[REQUIREMENT:channel-stats]]
+
+Every viewer of an [[TERM:Event]], whether an [[TERM:Attendee]] or an anonymous visitor ([[RULE:anonymous-viewing]]),
+MUST watch exactly one [[TERM:Channel]] of the [[TERM:Event]] at any time once the [[TERM:Event]] has at least one
+[[TERM:Channel]], changing it only by choosing another [[TERM:Channel]], BECAUSE a viewer follows exactly one logical
+content stream at a time.
+
+##  RULE: Default Channel Watched Initially {{initial-channel}}
+
+-   CATEGORY:   Derivation
+-   SOURCE:     Domain
+-   GOVERNS:    [[TERM:channel]], [[TERM:attendee]], [[TERM:event]]
+-   CONSTRAINS: [[REQUIREMENT:channel-stats]]
+
+A viewer without a watched [[TERM:Channel]], on entering the [[TERM:Event]] or after the watched [[TERM:Channel]] was
+deleted, MUST watch the default [[TERM:Channel]] of the [[TERM:Event]], BECAUSE [[RULE:single-channel]] has to hold
+without the viewer having to choose a [[TERM:Channel]] first.
+
+##  RULE: Channel Choice Kept by the Client {{client-channel}}
+
+-   CATEGORY:   Constraint
+-   SOURCE:     Domain
+-   GOVERNS:    [[TERM:channel]], [[TERM:attendee]], [[TERM:event]]
+-   CONSTRAINS: [[REQUIREMENT:channel-stats]]
+
+The watched [[TERM:Channel]] of a viewer MUST be kept by the client alone and reported to the server only with the
+periodic viewer information, BECAUSE an anonymous visitor has no [[TERM:User]] it could be stored on and no other
+function of the solution needs it on the server.
+
+##  RULE: Single Default Channel {{single-default}}
 
 -   CATEGORY:   Constraint
 -   SOURCE:     Domain
 -   GOVERNS:    [[TERM:channel]], [[TERM:event]]
--   CONSTRAINS: [[REQUIREMENT:provider-switch]]
 
-Exactly one [[TERM:Channel]] of an [[TERM:Event]] MUST be active at any time once the [[TERM:Event]] has at least one
-[[TERM:Channel]], so the active [[TERM:Channel]] MUST NOT be deactivated directly and MUST NOT be deleted while another
-[[TERM:Channel]] of the [[TERM:Event]] exists, BECAUSE [[TERM:Attendee]]s follow one logical content stream that defines
-the current [[TERM:Event]] feed.
+Exactly one [[TERM:Channel]] of an [[TERM:Event]] MUST be the default [[TERM:Channel]] at any time once the
+[[TERM:Event]] has at least one [[TERM:Channel]], so the default [[TERM:Channel]] MUST NOT be unmarked directly and MUST
+NOT be deleted while another [[TERM:Channel]] of the [[TERM:Event]] exists, BECAUSE [[RULE:initial-channel]] needs one
+unambiguous [[TERM:Channel]] to start every [[TERM:User]] with.
 
-##  RULE: Initial Channel Becomes Active {{initial-channel}}
+##  RULE: Initial Channel Becomes Default {{initial-default}}
 
 -   CATEGORY:   Derivation
 -   SOURCE:     Domain
 -   GOVERNS:    [[TERM:channel]], [[TERM:event]]
--   CONSTRAINS: [[REQUIREMENT:provider-switch]]
 
-A [[TERM:Channel]] created for an [[TERM:Event]] without an active [[TERM:Channel]] MUST become the active
-[[TERM:Channel]] of the [[TERM:Event]], BECAUSE [[RULE:single-channel]] has to hold from the first [[TERM:Channel]] on,
-without a [[TERM:Manager]] having to activate it.
+A [[TERM:Channel]] created for an [[TERM:Event]] without a default [[TERM:Channel]] MUST become the default
+[[TERM:Channel]] of the [[TERM:Event]], BECAUSE [[RULE:single-default]] has to hold from the first [[TERM:Channel]] on,
+without a [[TERM:Manager]] having to mark it.
 
 ##  RULE: Single Active Resource per Channel {{single-resource}}
 
@@ -150,11 +192,12 @@ makes automated moderation predictable.
 -   CONSTRAINS: [[REQUIREMENT:user-consent]], [[REQUIREMENT:gdpr-eu]], [[REQUIREMENT:user-stats]]
 -   PREMISES:   [[PREMISE:message-personal-data]]
 
-When an [[TERM:Event]] finishes, its [[TERM:Anonymization]] MUST reduce its [[TERM:Message]]s to a bare [[TERM:Like]] count
-with [[TERM:Chat]] and [[TERM:Question]] sender names set to "Anonymous" and liker and sender relations dropped, delete its
-[[TERM:Authorization Token]]s and [[TERM:Session Token]]s, clear its [[TERM:Access List]] and delete the referenced
-[[TERM:User]]s while retaining their viewer statistics unlinked from any [[TERM:User]], and delete its [[TERM:Moderator]]
-[[TERM:Role]]s while retaining its [[TERM:Manager]] [[TERM:Role]]s,
+When an [[TERM:Event]] finishes, its [[TERM:Anonymization]] MUST delete its rejected [[TERM:Message]]s, reduce its other
+[[TERM:Message]]s to a bare [[TERM:Like]] count with the sender names of all of them set to "Anonymous" and liker and sender
+relations dropped, delete its [[TERM:Authorization Token]]s and [[TERM:Session Token]]s, delete the [[TERM:User]]s of its
+[[TERM:Access List]] not holding the [[TERM:Manager]] [[TERM:Role]] while retaining their viewer statistics unlinked from any
+[[TERM:User]], and delete its [[TERM:Moderator]] [[TERM:Role]]s while retaining the [[TERM:Manager]] [[TERM:User]]s with all
+their other [[TERM:Role]]s,
 BECAUSE personal data must not be retained beyond the [[TERM:Event]] (GDPR Art. 5(1)(e), storage limitation).
 
 ##  RULE: Likes Conserved as Count on Finish {{like-count}}
@@ -176,8 +219,8 @@ bare [[TERM:Like]] count before the liker relations are removed, BECAUSE [[TERM:
 -   CONSTRAINS: [[REQUIREMENT:registration-export]], [[REQUIREMENT:automatic-url]]
 -   PREMISES:   [[PREMISE:email-at-hand]], [[PREMISE:email-delivery]]
 
-An [[TERM:Authorization Token]] MUST be formatted as six digits "NNN-NNN"; a normal login token MUST expire within 5 minutes
-while a token pre-generated for the [[TERM:Event Registration System]] lasts until the [[TERM:Event]] ends, expiring on
+An [[TERM:Authorization Token]] MUST be formatted as six digits "NNN-NNN"; a normal login token MUST expire after the
+authorization token validity the [[TERM:Event]] configures (5 minutes by default) while a token pre-generated for the [[TERM:Event Registration System]] lasts until the [[TERM:Event]] ends, expiring on
 first use only if the [[TERM:Event]] so configures, BECAUSE token strength and lifetime balance security against convenient
 automated access.
 
@@ -211,8 +254,19 @@ entirely, BECAUSE [[TERM:Manager]]s must still export the [[TERM:Event]] data le
 
 A [[TERM:User]] holding the [[TERM:Administrator]] [[TERM:Role]] MUST be granted access to every [[TERM:Event]] through the
 ordinary login challenge of the configured email address, without an [[TERM:Access List]] entry, an access email pattern
-match, or anonymous access, BECAUSE the [[TERM:Administrator]] exists before any [[TERM:Event]] and hence cannot be
+match, BECAUSE the [[TERM:Administrator]] exists before any [[TERM:Event]] and hence cannot be
 enrolled on its [[TERM:Access List]].
+
+##  RULE: Administrator Password Login {{administrator-password}}
+
+-   CATEGORY:   Constraint
+-   SOURCE:     Business
+-   GOVERNS:    [[TERM:administrator]], [[TERM:user]]
+-   CONSTRAINS: [[REQUIREMENT:authentication]]
+
+A [[TERM:User]] holding the [[TERM:Administrator]] [[TERM:Role]] MUST additionally be able to log in without any
+[[TERM:Event]] through the configured administrator username and password, BECAUSE the [[TERM:Administrator]] has to
+create the first [[TERM:Event]] before any [[TERM:Event]] exists whose login challenge could be passed.
 
 ##  RULE: Administrator Bootstrapped by Configuration {{administrator-bootstrap}}
 

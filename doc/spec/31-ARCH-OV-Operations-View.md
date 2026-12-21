@@ -1,6 +1,6 @@
 ---
 Created:  2026-06-18 10:18
-Modified: 2026-11-02 16:02
+Modified: 2026-12-21 15:02
 ---
 
 ARCH: Operations View (OV)
@@ -28,10 +28,11 @@ BECAUSE a running broadcast must never be interrupted by a rollout.
 -   ELEMENTS:  [[COMPONENT:service]]
 -   TOOLS:     [[COMPONENT:configuration-loading]]
 
-Streaming providers, their parameters, admins, and broker URLs are
-provisioned through a `broadcast.yaml` configuration file read by the
-service, BECAUSE provider endpoints and administrators are operational
-concerns kept out of the database.
+The streaming providers with their URL templates, the administrator
+account, the mail and translation services, and the broker URL are
+provisioned through the YAML configuration file ([[TYPE:Configuration]])
+read by the service, BECAUSE provider endpoints and administrators are
+operational concerns kept out of the database.
 
 ##  CONCERN: Role Assignment {{role-assignment}}
 
@@ -41,9 +42,9 @@ concerns kept out of the database.
 -   ADDRESSES: [[REQUIREMENT:privacy]]
 -   ELEMENTS:  [[COMPONENT:auth]]
 
-The first Manager of an event is assigned by the Software Administrator
-through configuration rather than a UI, BECAUSE permanent roles must be
-controlled administratively to uphold privacy by design.
+The first Manager of an event is granted by the Software Administrator
+in the user interface after creating the event, BECAUSE no Manager of
+the event exists yet who could grant it.
 
 ##  CONCERN: Live Statistics Monitoring {{monitoring}}
 

@@ -1,6 +1,6 @@
 ---
 Created:  2026-06-18 10:18
-Modified: 2026-09-14 16:20
+Modified: 2026-12-21 15:55
 ---
 
 REQS: Domain Glossary (DG)
@@ -86,8 +86,9 @@ REQS: Domain Glossary (DG)
     TYPE: Entity;
     DISTINCT-FROM: [[TERM:Resource]];
     A logical content stream of an [[TERM:Event]] grouping language- and
-    resolution-specific [[TERM:Resource]]s; exactly one Channel of an
-    [[TERM:Event]] is active at a time.
+    resolution-specific [[TERM:Resource]]s; every viewer watches exactly
+    one Channel of their choice at a time, starting with the default
+    Channel of the [[TERM:Event]].
 
 -   TERM: Resource {{resource}};
     TYPE: Entity;

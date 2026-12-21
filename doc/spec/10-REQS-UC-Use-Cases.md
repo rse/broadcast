@@ -1,6 +1,6 @@
 ---
 Created:  2026-06-18 10:18
-Modified: 2026-11-02 16:39
+Modified: 2026-12-21 16:01
 ---
 
 REQS: Use Cases (UC)
@@ -112,7 +112,7 @@ entitles the attendee to the event they were invited to.
 -   AT-MAIN-STEP: 2
 -   OUTCOME:      The email address is fixed by the personalized event URL, and the flow resumes at step 3.
 
-2.  The system finds the email address embedded in the event URL and presents it read-only instead of asking for it.
+2.  The system finds the email address embedded in the event URL and presents it read-only instead of asking for it, until the attendee requests the token.
 
 ### SCENARIO: Automatic Token in URL {{authenticate-auto}}
 
@@ -123,7 +123,8 @@ entitles the attendee to the event they were invited to.
 
 1.  The system finds the email and a pre-generated token embedded in the event URL.
 2.  The system validates the embedded token against the event settings.
-3.  The system issues a session token without asking for the email address.
+3.  The system asks for the consent alone where the event requires the login information to be accepted.
+4.  The system issues a session token without asking for the email address.
 
 ### SCENARIO: Email Not Authorized {{authenticate-denied}}
 
@@ -209,14 +210,14 @@ USE-CASE: Chat During the Event {{chat-during-event}}
 -   ACTOR:          [[ROLE:attendee]]
 -   JOURNEYS:       [[STEP:participate]]
 -   ACTIVITIES:     [[ACTIVITY:attend-event]]
--   REQUIREMENTS:   [[REQUIREMENT:chat]], [[REQUIREMENT:likes]], [[REQUIREMENT:replies]], [[REQUIREMENT:message-editing]], [[REQUIREMENT:deleted-placeholder]], [[REQUIREMENT:display-options]], [[REQUIREMENT:name-appearance]], [[REQUIREMENT:mc-feedback]]
+-   REQUIREMENTS:   [[REQUIREMENT:chat]], [[REQUIREMENT:likes]], [[REQUIREMENT:replies]], [[REQUIREMENT:message-editing]], [[REQUIREMENT:deleted-placeholder]], [[REQUIREMENT:display-options]], [[REQUIREMENT:name-appearance]]
 -   RULES:          [[RULE:moderation-gate]], [[RULE:type-states]], [[RULE:forward-lock]]
 -   PRE-CONDITION:  The attendee has an active session and chat is enabled for the event.
 -   TRIGGER:        The attendee wants to comment on the running event.
 -   POST-CONDITION: The chat message is stored in the state the moderation setting determines and shown under the attendee's configured name appearance.
 
 The attendee comments on the running event through chat messages,
-likes, replies, and poll answers, and corrects or removes their own
+likes, and replies, and corrects or removes their own
 contributions afterwards, BECAUSE live commentary turns the audience
 from silent viewers into an engaged community.
 
@@ -271,7 +272,7 @@ from silent viewers into an engaged community.
 1.  The attendee opens one of their own chat messages or questions for editing.
 2.  The attendee changes the text and saves it.
 3.  The system marks the message as edited for the other readers.
-4.  The system resubmits the edited message to the moderation where the event requires it, hiding it from the audience until it is accepted anew.
+4.  The system resubmits the edited message to the moderation where the event requires it, hiding it from the audience until it is accepted anew, where the server-side sentiment analysis decides on it anew if the event enables it.
 
 ### SCENARIO: Delete an Own Message {{chat-delete}}
 
@@ -302,17 +303,6 @@ from silent viewers into an engaged community.
 
 4.  The attendee chooses to see only their own messages and questions.
 5.  The system hides the messages and questions of the other attendees from the view of the attendee.
-
-### SCENARIO: Answer a Multiple-Choice Poll {{chat-poll}}
-
--   TYPE:         Alternative
--   RESULT:       Success
--   AT-MAIN-STEP: 1
--   OUTCOME:      The answer of the attendee is counted in the live result of the poll.
-
-1.  The system presents a multiple-choice question raised during the event.
-2.  The attendee picks one of the offered choices.
-3.  The system records the answer and updates the live result of the poll.
 
 USE-CASE: Moderate and Forward Messages {{moderate}}
 ---------------------------------------
@@ -378,7 +368,7 @@ USE-CASE: Moderate the Chat Conversation {{moderate-chat}}
 -   PERSONAS:       [[PERSONA:moderator-chat]]
 -   JOURNEYS:       [[STEP:support]]
 -   ACTIVITIES:     [[ACTIVITY:rehearse-event]], [[ACTIVITY:moderate-interaction]]
--   REQUIREMENTS:   [[REQUIREMENT:answer-inputs]], [[REQUIREMENT:moderator-messages]], [[REQUIREMENT:manage-app]]
+-   REQUIREMENTS:   [[REQUIREMENT:answer-inputs]], [[REQUIREMENT:moderator-messages]], [[REQUIREMENT:manage-app]], [[REQUIREMENT:mc-feedback]]
 -   RULES:          [[RULE:moderator-accept]], [[RULE:moderation-gate]]
 -   PRE-CONDITION:  The event runs with chat enabled and the moderator has the Moderator role.
 -   TRIGGER:        Attendee chat messages arrive which need an answer, a steer, or a seed from the moderator.
@@ -474,7 +464,7 @@ USE-CASE: Configure the Event {{configure-event}}
 -   JOURNEYS:       [[STEP:configure]]
 -   ACTIVITIES:     [[ACTIVITY:plan-event]]
 -   REQUIREMENTS:   [[REQUIREMENT:multi-provider]], [[REQUIREMENT:name-appearance]], [[REQUIREMENT:question-tags]], [[REQUIREMENT:info-messages]], [[REQUIREMENT:config-propagation]], [[REQUIREMENT:event-portability]]
--   RULES:          [[RULE:single-channel]], [[RULE:single-resource]], [[RULE:no-accounts]], [[RULE:manager-retained]]
+-   RULES:          [[RULE:single-default]], [[RULE:single-resource]], [[RULE:no-accounts]], [[RULE:manager-retained]]
 -   PRE-CONDITION:  The event is provisioned by the administrator and the manager holds its Manager role.
 -   TRIGGER:        The manager receives the Manager role of an upcoming event.
 -   POST-CONDITION: The event carries its channels, agenda, tags, roles, access list, and interaction settings, ready for the rehearsal.
@@ -490,7 +480,7 @@ audience set up before anyone can rehearse it.
 -   TYPE: Main
 
 1.  The manager opens the configuration of the event.
-2.  The manager defines the channels of the event and marks one of them as active.
+2.  The manager defines the channels of the event and marks one of them as the default.
 3.  The manager selects the active resource of each channel among its provisioned streaming resources.
 4.  The manager sets the interaction options, the name appearance, and the login and interaction messages of the event.
 5.  The system validates the settings and propagates them to the connected clients.
@@ -533,7 +523,7 @@ audience set up before anyone can rehearse it.
 -   OUTCOME:      The access list names exactly the invited attendees.
 
 2.  The manager adds attendees to the access list by email address, or removes them again.
-3.  The system deletes a removed user without any role entirely.
+3.  The system deletes a removed user entirely, but refuses the removal while the user still holds a role.
 
 ### SCENARIO: Delete the Event {{configure-event-delete}}
 
@@ -552,7 +542,7 @@ USE-CASE: Switch Streaming Provider {{switch-provider}}
 -   JOURNEYS:       [[STEP:run]]
 -   ACTIVITIES:     [[ACTIVITY:go-live]]
 -   REQUIREMENTS:   [[REQUIREMENT:multi-provider]], [[REQUIREMENT:provider-switch]], [[REQUIREMENT:config-propagation]]
--   RULES:          [[RULE:single-channel]], [[RULE:single-resource]]
+-   RULES:          [[RULE:single-resource]]
 -   PRE-CONDITION:  The event runs and the channel has multiple configured resources.
 -   TRIGGER:        The active streaming resource shows problems during a running event.
 -   POST-CONDITION: A new resource is active and all clients follow it automatically.
@@ -643,10 +633,10 @@ USE-CASE: Export Anonymized Event Data {{export-data}}
 -   RULES:          [[RULE:anonymize]], [[RULE:like-count]], [[RULE:manager-retained]]
 -   PRE-CONDITION:  The event has finished and the manager retains the Manager role.
 -   TRIGGER:        The manager is asked to hand over the recorded interaction of a finished event.
--   POST-CONDITION: An export file of anonymized messages and statistics is produced.
+-   POST-CONDITION: An export file of anonymized messages is produced.
 
 After the event finishes and personal data is anonymized, the manager exports all attendee inputs with timestamps, states,
-like counts, and texts, together with the event statistics, BECAUSE the organizer evaluates the event and answers open
+like counts, and texts, and inspects the event statistics, BECAUSE the organizer evaluates the event and answers open
 questions afterwards from this record.
 
 ### SCENARIO: Export After Finish {{export-data-after}}
@@ -655,7 +645,7 @@ questions afterwards from this record.
 
 1.  The manager selects the finished event.
 2.  The manager triggers the export of attendee inputs.
-3.  The system produces a file containing timestamp, state, likes, and text per message.
+3.  The system produces an XLSX file with one row per message and the columns timestamp, type, state, likes, sender, language, text, and translation.
 4.  The manager downloads the export file.
 
 ### SCENARIO: Inspect the Event Statistics {{export-data-stats}}
@@ -667,7 +657,7 @@ questions afterwards from this record.
 
 2.  The manager opens the statistics of the event instead of triggering the export.
 3.  The system shows the curve of logged-in attendees over time and the number of viewers per channel.
-4.  The system shows the recorded viewer statistics by country, browser, device, and viewport.
+4.  The system shows the recorded viewer statistics by browser, device, and viewport.
 5.  The system shows the login-challenge statistics of issued, sent, and used authorization tokens.
 
 USE-CASE: Present Forwarded Questions {{present}}

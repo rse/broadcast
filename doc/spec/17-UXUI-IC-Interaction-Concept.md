@@ -1,6 +1,6 @@
 ---
 Created:  2026-06-18 10:18
-Modified: 2026-09-05 12:38
+Modified: 2026-12-21 15:02
 ---
 
 UXUI: Interaction Concept (IC)
@@ -95,7 +95,7 @@ UXUI: Interaction Concept (IC)
     CATEGORY: Engagement;
     ACTORS: [[PERSONA:attendee]];
     MOTIVATED-BY: [[STEP:participate]];
-    USE-CASES: [[SCENARIO:ask-question-moderated]], [[SCENARIO:chat-post]], [[SCENARIO:chat-like]], [[SCENARIO:chat-poll]];
+    USE-CASES: [[SCENARIO:ask-question-moderated]], [[SCENARIO:chat-post]], [[SCENARIO:chat-like]];
     TRADE-OFF: Richer contributions like threads, attachments, or formatting, which would raise the bar for taking part;
     A like is a single tap and a message is a single field plus send, with
     the emoji picker as the only enrichment, BECAUSE the more attendees

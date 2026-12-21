@@ -1,6 +1,6 @@
 ---
 Created:  2026-06-18 10:18
-Modified: 2026-11-02 16:39
+Modified: 2026-12-21 15:55
 ---
 
 TEST: Test Cases (TC)
@@ -22,10 +22,18 @@ TEST: Test Cases (TC)
 -   EXPECTED:       The system denies access and shows a not-authorized notice.
 -   POST-CONDITION: No session token exists and no authorization token was sent for the email.
 
+##  TEST-CASE: Anonymous Visitor Watches Without Interaction {{anonymous-viewing}}
+
+-   VERIFIES:       [[RULE:anonymous-viewing]], [[PERMISSION:attendee-watch-anonymously]]
+-   PRE-CONDITION:  A running event allows anonymous access and has chat enabled.
+-   INPUT:          A visitor opens the event URL without logging in and tries to send a chat message.
+-   EXPECTED:       The stream of the event plays, while the chat message is refused.
+-   POST-CONDITION: No user, session token, or message was created for the visitor.
+
 ##  TEST-CASE: URL Token Skips Login Dialog {{auto-token}}
 
 -   VERIFIES:       [[REQUIREMENT:automatic-url]], [[SCENARIO:authenticate-auto]], [[RULE:token-format]], [[consume-automatic]]
--   PRE-CONDITION:  An event allows URL tokens and a pre-generated token exists for an invited email.
+-   PRE-CONDITION:  A pre-generated token exists for an invited email of an event.
 -   INPUT:          The user opens the event URL carrying that email and token.
 -   EXPECTED:       The system issues a session token and grants access without showing the login dialog.
 -   POST-CONDITION: The user holds an active session token.
@@ -116,21 +124,30 @@ TEST: Test Cases (TC)
 -   EXPECTED:       All connected clients switch to the new stream without user interaction.
 -   POST-CONDITION: Exactly one resource of the channel is active.
 
-##  TEST-CASE: Channel Activation Deactivates Previous {{single-channel}}
+##  TEST-CASE: Channel Choice Replaces Previous {{single-channel}}
 
--   VERIFIES:       [[REQUIREMENT:provider-switch]], [[RULE:single-channel]]
--   PRE-CONDITION:  A running event with two configured channels, the first one active.
--   INPUT:          The manager activates the second channel.
--   EXPECTED:       The second channel becomes active and the first one is deactivated in the same step.
--   POST-CONDITION: Exactly one channel of the event is active.
+-   VERIFIES:       [[RULE:single-channel]], [[RULE:client-channel]], [[PERMISSION:attendee-watch-channel]],
+                    [[PERMISSION:attendee-watch-anonymously]], [[REQUIREMENT:channel-stats]]
+-   PRE-CONDITION:  A running event allowing anonymous access with two channels, watched by an attendee and an anonymous visitor on the first channel.
+-   INPUT:          The attendee and the anonymous visitor each switch to the second channel, and the next statistics snapshot is taken.
+-   EXPECTED:       Both play the second channel instead of the first one, and the snapshot counts both as viewers of the second channel.
+-   POST-CONDITION: No user exists for the anonymous visitor, and no user stores a watched channel.
 
-##  TEST-CASE: First Channel Activated on Creation {{initial-channel}}
+##  TEST-CASE: Entering Viewer Starts on Default Channel {{initial-channel}}
 
--   VERIFIES:       [[RULE:initial-channel]], [[RULE:single-channel]], [[PERMISSION:manager-channels]]
--   PRE-CONDITION:  A provisioned event without any channel.
--   INPUT:          The manager creates a channel without marking it as active.
--   EXPECTED:       The system stores the channel as the active one.
--   POST-CONDITION: Exactly one channel of the event is active.
+-   VERIFIES:       [[RULE:initial-channel]], [[RULE:single-channel]]
+-   PRE-CONDITION:  A running event with two channels, the second one marked as default.
+-   INPUT:          An attendee enters the event.
+-   EXPECTED:       The client of the attendee plays the second channel.
+-   POST-CONDITION: The attendee watches exactly one channel.
+
+##  TEST-CASE: First Channel Becomes Default on Creation {{initial-default}}
+
+-   VERIFIES:       [[RULE:initial-default]], [[RULE:single-default]], [[PERMISSION:manager-channels]]
+-   PRE-CONDITION:  An event without any channel.
+-   INPUT:          The manager creates a channel without marking it as default.
+-   EXPECTED:       The system stores the channel as the default one.
+-   POST-CONDITION: Exactly one channel of the event is the default.
 
 ##  TEST-CASE: First Resource Activated on Creation {{initial-resource}}
 
@@ -140,13 +157,21 @@ TEST: Test Cases (TC)
 -   EXPECTED:       The system stores the resource as the active one.
 -   POST-CONDITION: Exactly one resource of the channel is active.
 
-##  TEST-CASE: Active Channel Not Deactivated Directly {{active-channel-locked}}
+##  TEST-CASE: Default Channel Not Unmarked Directly {{default-channel-locked}}
 
--   VERIFIES:       [[RULE:single-channel]], [[PERMISSION:manager-channels]]
--   PRE-CONDITION:  An event with two channels, the first one active.
--   INPUT:          The manager deactivates the first channel directly, then deletes it.
--   EXPECTED:       The system rejects both the deactivation and the deletion, as another channel would have to be activated first.
--   POST-CONDITION: The first channel still exists and is the only active channel of the event.
+-   VERIFIES:       [[RULE:single-default]], [[PERMISSION:manager-channels]]
+-   PRE-CONDITION:  An event with two channels, the first one the default.
+-   INPUT:          The manager unmarks the first channel as default directly, then deletes it.
+-   EXPECTED:       The system rejects both the unmarking and the deletion, as another channel would have to be marked as default first.
+-   POST-CONDITION: The first channel still exists and is the only default channel of the event.
+
+##  TEST-CASE: Deleted Channel Moves Its Viewers to Default {{deleted-channel-fallback}}
+
+-   VERIFIES:       [[RULE:initial-channel]], [[PERMISSION:manager-channels]]
+-   PRE-CONDITION:  A running event with two channels, the first one the default, and an attendee watching the second one.
+-   INPUT:          The manager deletes the second channel.
+-   EXPECTED:       The client of the attendee falls back to playing the first channel.
+-   POST-CONDITION: The attendee watches exactly one channel.
 
 ##  TEST-CASE: Active Resource Not Deactivated Directly {{active-resource-locked}}
 
@@ -297,13 +322,13 @@ TEST: Test Cases (TC)
 -   EXPECTED:       The view lists the forwarded question only, while a direct request for any of the three other questions is refused.
 -   POST-CONDITION: The four questions remain in their states.
 
-##  TEST-CASE: Administrator Sees No Attendee Data {{administrator-data}}
+##  TEST-CASE: Administrator Sees All Event Data {{administrator-data}}
 
--   VERIFIES:       [[REQUIREMENT:gdpr-eu]], [[RULE:no-accounts]], [[PERMISSION:administrator-events]]
--   PRE-CONDITION:  A running event with a populated access list and messages exists, provisioned through the configuration.
--   INPUT:          The administrator reads the event through the configuration and requests its access list and messages.
--   EXPECTED:       The event settings are returned, while the requests for the access list and the messages are refused.
--   POST-CONDITION: No access list entry or message was disclosed to the administrator.
+-   VERIFIES:       [[PERMISSION:administrator-events]], [[PERMISSION:administrator-users]], [[PERMISSION:administrator-messages]]
+-   PRE-CONDITION:  A running event with a populated access list and messages exists, created by the administrator.
+-   INPUT:          The administrator reads the event and requests its access list and messages.
+-   EXPECTED:       The event settings, the access list with its personal data, and all messages in every state are returned.
+-   POST-CONDITION: No event data was changed by the requests.
 
 ##  TEST-CASE: Administrator Enters Without Access List Entry {{administrator-access}}
 
@@ -317,6 +342,19 @@ TEST: Test Cases (TC)
 2.  The tester verifies that a token was sent to that address.
 3.  The administrator returns the token.
 4.  The tester inspects the access list of the event.
+
+##  TEST-CASE: Administrator Logs In Without Any Event {{administrator-password}}
+
+-   VERIFIES:       [[RULE:administrator-password]], [[SCENARIO:administer-event-list]], [[PERMISSION:administrator-events]]
+-   PRE-CONDITION:  No event exists, and the configuration carries an administrator user name and password.
+-   INPUT:          The administrator logs in on the overview with the configured user name and password, then with a wrong password.
+-   EXPECTED:       The first login lists the events and offers the creation of an event, while the second login is refused.
+-   POST-CONDITION: No event, user, or session was created by the logins.
+
+1.  The administrator opens the overview without any event URL.
+2.  The administrator logs in with the configured user name and password.
+3.  The tester verifies that the event list and the event creation are offered.
+4.  The administrator logs in again with a wrong password.
 
 ##  TEST-CASE: Administrator Role Granted by Configuration Only {{administrator-bootstrap}}
 

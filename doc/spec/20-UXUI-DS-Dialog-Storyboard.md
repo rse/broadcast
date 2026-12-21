@@ -1,6 +1,6 @@
 ---
 Created:  2026-06-18 10:18
-Modified: 2026-11-02 16:39
+Modified: 2026-12-21 16:01
 ---
 
 UXUI: Dialog Storyboard (DS)
@@ -95,7 +95,7 @@ STORYBOARD: Chat Moderator Triages Messages {{chat-moderation}}
 -   Narrow Lane; PATTERNS: [[DIALOG-PATTERN:kanban-board]];
     The moderator narrows a lane through the timestamp and tag label filter chips at its head, collapsing the messages outside the filter.
 -   Assess Pending; PATTERNS: [[DIALOG-PATTERN:kanban-board]];
-    Each pending card shows the sentiment pre-assessment chip (safe, iffy, risk) beside sender and time, above the outlined reject and filled accept buttons.
+    Each pending card shows the sentiment pre-assessment chip (risk below -0.1, iffy below 0.1, safe from 0.1) beside sender and time, above the outlined reject and filled accept buttons.
 -   Reject Improper; SCENARIO-STEP: 2; PATTERNS: [[DIALOG-PATTERN:kanban-board]];
     The moderator clicks reject on an improper message, which leaves the pending lane immediately.
 -   Hidden from Audience; SCENARIO-STEP: 3; PATTERNS: [[DIALOG-PATTERN:kanban-board]];

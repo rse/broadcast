@@ -1,6 +1,6 @@
 ---
 Created:  2026-06-18 10:18
-Modified: 2026-12-21 14:12
+Modified: 2026-12-21 16:01
 ---
 
 #   DATA: Data Model (DM)
@@ -66,11 +66,11 @@ BECAUSE the entire data model is event-centric and every other entity hangs off 
     Planned start date and time of the event,
     BECAUSE attendees and operators must know when the event starts.
 
--   ATTRIBUTE: end (*); TYPE: `datetime`;
+-   ATTRIBUTE: end (*); TYPE: `datetime`; CONSTRAINT: `not before begin`;
     Planned end date and time of the event,
     BECAUSE scheduling and the finish procedure depend on the planned end.
 
--   ATTRIBUTE: language; TYPE: `string`; DEFAULT: `en`;
+-   ATTRIBUTE: language; TYPE: `enum(de,en)`; DEFAULT: `en`;
     Targeted mother language of the event,
     BECAUSE it sets the default language despite on-the-fly translation of interaction.
 
@@ -95,7 +95,7 @@ BECAUSE the entire data model is event-centric and every other entity hangs off 
     BECAUSE some events require acknowledged conduct rules before interacting.
 
 -   ATTRIBUTE: allowAccessAnonymous; TYPE: `boolean`; DEFAULT: `false`;
-    Whether anonymous attendees may access the event without authorization,
+    Whether visitors may watch the stream of the event without any login ([[RULE:anonymous-viewing]]),
     BECAUSE public events accept unauthenticated viewers.
 
 -   ATTRIBUTE: accessEmailPattern; TYPE: `string`; DEFAULT: `""`;
@@ -119,7 +119,7 @@ BECAUSE the entire data model is event-centric and every other entity hangs off 
     Whether chat messages may be replied to,
     BECAUSE threaded replies are appropriate only for some events.
 
--   ATTRIBUTE: chatThrottling; TYPE: `integer`; DEFAULT: `10`;
+-   ATTRIBUTE: chatThrottling; TYPE: `integer`; DEFAULT: `10`; CONSTRAINT: `1..n`;
     Maximum chat messages per user within the last minute,
     BECAUSE rate limiting prevents denial-of-service abuse.
 
@@ -167,7 +167,7 @@ BECAUSE the entire data model is event-centric and every other entity hangs off 
     How the attendee name appears on questions,
     BECAUSE the event controls the displayed question identity.
 
--   ATTRIBUTE: questionsThrottling; TYPE: `integer`; DEFAULT: `10`;
+-   ATTRIBUTE: questionsThrottling; TYPE: `integer`; DEFAULT: `10`; CONSTRAINT: `1..n`;
     Maximum questions per user within the last minute,
     BECAUSE rate limiting prevents abuse of the question channel.
 
@@ -182,6 +182,10 @@ BECAUSE the entire data model is event-centric and every other entity hangs off 
 -   ATTRIBUTE: expireAuthTokenOnFirstUse; TYPE: `boolean`; DEFAULT: `true`;
     Whether pre-generated authorization tokens expire after first use,
     BECAUSE events choose between one-time and reusable pre-generated tokens.
+
+-   ATTRIBUTE: authTokenValidity; TYPE: `duration`; DEFAULT: `5 minutes`;
+    Validity of a login challenge token from its sending on,
+    BECAUSE events whose attendees cannot read their email at once need a longer window.
 
 -   ATTRIBUTE: sentimentSenderAnalysis; TYPE: `boolean`; DEFAULT: `false`;
     Whether lightweight client-side sentiment analysis is enabled,
@@ -228,7 +232,7 @@ BECAUSE the entire data model is event-centric and every other entity hangs off 
     BECAUSE the event defines the vocabulary for tagging questions.
 
 -   RELATION: activeAgendaPoint; TARGET: [[ENTITY:AgendaPoint]]; KIND: Association; ARITY: `0..1`;
-    The currently active agenda point,
+    The currently active agenda point, which is one of the agenda points of the same event,
     BECAUSE attendees see which phase of the event is current.
 
 -   RELATION: agendaPoints; TARGET: [[ENTITY:AgendaPoint]]; KIND: Composition; ARITY: `0..n`;
@@ -252,7 +256,7 @@ BECAUSE attendees and moderators track which part of the event is currently acti
     Description of the current phase of the event,
     BECAUSE the phase must be presented in human-readable form.
 
--   ATTRIBUTE: orderPosition (*); TYPE: `integer`;
+-   ATTRIBUTE: orderPosition (*); TYPE: `integer`; CONSTRAINT: `unique per event`;
     Ordering position of the phase,
     BECAUSE agenda points have a defined sequence.
 
@@ -278,13 +282,9 @@ BECAUSE an event groups its streams by language and resolution into channels.
     Display name of the channel such as "Digital Townhall",
     BECAUSE attendees choose between named channels.
 
--   ATTRIBUTE: active; TYPE: `boolean`; DEFAULT: `false`;
-    Whether the channel is the currently active one, derived to true for the first channel of an event ([[RULE:initial-channel]]),
-    BECAUSE only one channel of an event is active at once ([[RULE:single-channel]]).
-
 -   ATTRIBUTE: default; TYPE: `boolean`; DEFAULT: `false`;
-    Whether this channel is activated by default on entering an event,
-    BECAUSE attendees need a defined initial channel.
+    Whether the channel is the default channel of its event, derived to true for the first channel of an event ([[RULE:initial-default]]),
+    BECAUSE every viewer enters the event watching the one default channel ([[RULE:single-default]]).
 
 -   RELATION: resources; TARGET: [[ENTITY:Resource]]; KIND: Composition; ARITY: `1..n`;
     Physical resources backing the channel,
@@ -382,16 +382,20 @@ BECAUSE the system holds no permanent accounts except the administrator yet must
     Unique identifier of the user,
     BECAUSE it is referenced as a foreign key.
 
--   ATTRIBUTE: email (*); TYPE: `string`; CONSTRAINT: `unique per event`; CLASSIFICATION: Personal;
+-   ATTRIBUTE: email (*); TYPE: `string`;
+    CONSTRAINT: `unique per event, trimmed, with the domain part after "@" compared case-insensitively`;
+    CLASSIFICATION: Personal;
     RETENTION: until event finish, until event deletion for a holder of the Manager role, permanently for the holder of the Administrator role;
     Concrete email address of the user,
     BECAUSE authorization tokens are sent to this address at login and roles are granted to it.
 
--   ATTRIBUTE: firstname; TYPE: `string`; DEFAULT: `""`; CLASSIFICATION: Personal; RETENTION: until event finish;
+-   ATTRIBUTE: firstname; TYPE: `string`; DEFAULT: `""`; CLASSIFICATION: Personal;
+    RETENTION: until event finish, until event deletion for a holder of the Manager role;
     Optional first name of the user,
     BECAUSE it is displayed on the user's chat and question messages.
 
--   ATTRIBUTE: lastname; TYPE: `string`; DEFAULT: `""`; CLASSIFICATION: Personal; RETENTION: until event finish;
+-   ATTRIBUTE: lastname; TYPE: `string`; DEFAULT: `""`; CLASSIFICATION: Personal;
+    RETENTION: until event finish, until event deletion for a holder of the Manager role;
     Optional last name of the user,
     BECAUSE it is displayed on the user's chat and question messages.
 
@@ -410,7 +414,6 @@ BECAUSE the system holds no permanent accounts except the administrator yet must
 -   RELATION: statistics; TARGET: [[ENTITY:UserStatistic]]; KIND: Aggregation; ARITY: `0..n`;
     Periodic statistics about the user,
     BECAUSE viewer information is captured per user over time.
-
 ##  ENTITY: Message
 
 -   REQUIREMENTS: [[REQUIREMENT:chat]], [[REQUIREMENT:questions]], [[REQUIREMENT:likes]], [[REQUIREMENT:replies]],
@@ -571,8 +574,9 @@ BECAUSE email-verified access is the core mechanism limiting the audience.
     The generated one-time token for the next login attempt,
     BECAUSE the attendee proves control of the email by returning this token.
 
--   ATTRIBUTE: validUntil; TYPE: `datetime`; DEFAULT: `Date.now() + 1d`;
-    Expiry time of the token, unset for pre-generated tokens,
+-   ATTRIBUTE: validUntil; TYPE: `datetime?`;
+    CONSTRAINT: `sending time plus the authTokenValidity of the event, unset for pre-generated tokens`;
+    Expiry time of the token,
     BECAUSE ordinary tokens expire within minutes while pre-generated ones last until event end.
 
 -   ATTRIBUTE: state; TYPE: `enum(issued,sent,used)`; DEFAULT: `issued`;
@@ -596,6 +600,9 @@ BECAUSE email-verified access is the core mechanism limiting the audience.
 
 The result of a successful login of a user to an event,
 BECAUSE an active session must be tracked to enforce single concurrent access.
+
+A session never expires by inactivity, but ends only by the logout of its user, by a newer login of its user
+([[RULE:single-session]]), or by the finish of its event.
 
 -   ATTRIBUTE: sessionId; TYPE: `key uuid`; DEFAULT: `uuid()`; CLASSIFICATION: Confidential; RETENTION: until event finish;
     Unique identifier of the session,
@@ -631,15 +638,15 @@ BECAUSE trend visualization of audience size and authentication flow requires re
     BECAUSE statistics are plotted over time.
 
 -   ATTRIBUTE: numberOfIssuedAuthTokens (*); TYPE: `integer`; DEFAULT: `0`;
-    Count of issued authorization tokens at the timestamp,
+    Cumulative count of the authorization tokens issued up to the timestamp,
     BECAUSE debugging statistics track issued tokens.
 
 -   ATTRIBUTE: numberOfSentAuthTokens (*); TYPE: `integer`; DEFAULT: `0`;
-    Count of sent authorization tokens at the timestamp,
+    Cumulative count of the authorization tokens sent up to the timestamp,
     BECAUSE debugging statistics track sent tokens.
 
 -   ATTRIBUTE: numberOfUsedAuthTokens (*); TYPE: `integer`; DEFAULT: `0`;
-    Count of used authorization tokens at the timestamp,
+    Cumulative count of the authorization tokens used up to the timestamp,
     BECAUSE debugging statistics track used tokens.
 
 -   ATTRIBUTE: numberOfSessionTokens (*); TYPE: `integer`; DEFAULT: `0`;
@@ -647,7 +654,7 @@ BECAUSE trend visualization of audience size and authentication flow requires re
     BECAUSE logged-in users are derived from session tokens.
 
 -   ATTRIBUTE: numberOfConnections (*); TYPE: `integer`; DEFAULT: `0`;
-    Count of active MQTT connections at the timestamp,
+    Count of the distinct users who reported their viewer information within the 6 minutes before the timestamp,
     BECAUSE active viewers differ from sessions once an attendee leaves.
 
 ##  ENTITY: ChannelStatistic
@@ -668,7 +675,7 @@ BECAUSE organizers need per-channel popularity over time.
     BECAUSE channel statistics are plotted over time.
 
 -   ATTRIBUTE: numberOfViewers (*); TYPE: `integer`; DEFAULT: `0`;
-    Count of viewers of the channel at the timestamp,
+    Count of the viewer reports naming the channel within the 5 minutes before the timestamp,
     BECAUSE the per-channel viewer count is the tracked metric.
 
 ##  ENTITY: UserStatistic
@@ -677,21 +684,16 @@ BECAUSE organizers need per-channel popularity over time.
 -   USE-CASES: [[USE-CASE:join-event]], [[USE-CASE:export-data]]
 -   GROUP: [[GROUP:Statistics]]
 
-Tracked viewer information about a user,
-BECAUSE audience composition informs reporting and default localization.
+Tracked viewer information about a user or an anonymous visitor, one per viewer and event, updated on every viewer report,
+BECAUSE audience composition informs reporting by viewers rather than by reports.
 
 -   ATTRIBUTE: userStatisticId; TYPE: `key uuid`; DEFAULT: `uuid()`;
     Unique identifier of the user statistic,
     BECAUSE it is referenced as a foreign key.
 
 -   ATTRIBUTE: timestamp; TYPE: `datetime`; DEFAULT: `Date.now()`;
-    Time the snapshot was created,
-    BECAUSE user statistics are recorded over time.
-
--   ATTRIBUTE: country (*); TYPE: `string?`; CLASSIFICATION: Personal;
-    RETENTION: linked to the user until event finish, retained unlinked afterwards;
-    ISO country code from GeoIP tracking,
-    BECAUSE country selects the default application language on first use.
+    Time of the latest viewer report,
+    BECAUSE active viewers are told apart from departed ones by it.
 
 -   ATTRIBUTE: browserType (*); TYPE: `string?`; CLASSIFICATION: Personal;
     RETENTION: linked to the user until event finish, retained unlinked afterwards;
@@ -714,3 +716,7 @@ BECAUSE audience composition informs reporting and default localization.
 -   RELATION: event; TARGET: [[ENTITY:Event]]; KIND: Association; ARITY: `1`;
     The event the statistic was recorded in,
     BECAUSE the statistic must stay selectable per event once its user reference is dropped.
+
+-   RELATION: channel; TARGET: [[ENTITY:Channel]]; KIND: Association; ARITY: `0..1`;
+    The channel the viewer watched when reporting, absent while the event has no channel,
+    BECAUSE the per-channel viewer counts need the channel choice, which only the client keeps ([[RULE:client-channel]]).

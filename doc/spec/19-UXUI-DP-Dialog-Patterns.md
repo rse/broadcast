@@ -1,6 +1,6 @@
 ---
 Created:  2026-06-18 10:18
-Modified: 2026-08-29 12:00
+Modified: 2026-12-21 16:01
 ---
 
 UXUI: Dialog Patterns (DP)
@@ -39,7 +39,7 @@ attendee onward once accepted, BECAUSE explicit acknowledgement is both a legal 
 -   USES: [[DIALOG-PATTERN:message-stream]], [[DIALOG-PATTERN:composer]]
 -   TRADE-OFF: A smaller video area on wide screens and a sidebar hidden behind a toggle on small screens.
 
-The video occupies the primary area while a tabbed sidebar hosts the Q&A, Hudspad, Chat, and Support tabs, collapsing
+The video occupies the primary area while a tabbed sidebar hosts the Q&A, embedded application (titled by its `appTitle`), Chat, and Support tabs, collapsing
 responsively on small screens, BECAUSE co-locating stream and interaction keeps attention on the event while interaction
 stays reachable.
 
@@ -79,7 +79,8 @@ and the input's own state in one place makes posting and its consequence immedia
 -   PRINCIPLES: [[PRINCIPLE:live-reactivity]], [[PRINCIPLE:moderation-gated]]
 -   TRADE-OFF: A wide multi-lane board that needs a desktop-sized screen and drag-capable pointer input.
 
-Messages appear as cards in state lanes (pending, accepted, forwarded, answered) that the moderator advances by action, with
+Messages appear as cards in state lanes (questions: rejected, pending, accepted, suspended, forwarded, answered; chats:
+rejected, pending, accepted, support) that the moderator advances by action, with
 filters and manual reordering, BECAUSE spatial state and drag actions make high-throughput triage fast and unambiguous.
 
 ##  DIALOG-PATTERN: Master-Detail Configuration {{master-detail}}
@@ -97,12 +98,12 @@ parameters for editing, BECAUSE master-detail keeps a large hierarchical configu
 ##  DIALOG-PATTERN: Live Statistics Dashboard {{stats-dashboard}}
 
 -   CATEGORY: Data
--   ACTORS: [[PERSONA:manager]], [[PERSONA:presenter]]
--   CONTEXT: A manager or studio screen observing event health during the broadcast.
+-   ACTORS: [[PERSONA:manager]]
+-   CONTEXT: A manager screen observing event health during the broadcast.
 -   PROBLEM: Operators need an at-a-glance, continuously updating view of audience and channels.
 -   PRINCIPLES: [[PRINCIPLE:live-reactivity]]
 -   TRADE-OFF: A periodic snapshot cadence, so the charts lag the live state by up to one interval.
 
-A dashboard composes a time-series attendee curve with per-channel pie charts that refresh from periodic statistics
-snapshots, BECAUSE combined trend and distribution views convey event health without manual querying.
+A dashboard composes headline tiles, a time-series curve of sessions and connections, ranked bars of the channel,
+browser, and device distributions, and a snapshot table that refresh from periodic statistics snapshots, BECAUSE combined trend and distribution views convey event health without manual querying.
 

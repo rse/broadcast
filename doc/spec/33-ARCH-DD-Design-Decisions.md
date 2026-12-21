@@ -1,6 +1,6 @@
 ---
 Created:  2026-06-18 10:18
-Modified: 2026-09-05 13:10
+Modified: 2026-12-21 16:01
 ---
 
 ARCH: Design Decisions (DD)
@@ -321,8 +321,9 @@ ARCH: Design Decisions (DD)
     Up to 10000 attendees download the client bundle within the same minute at the start of an event, the data center has
     one entry point, and the personal data has to stay within the EU.
 -   WHAT:
-    We serve the static client bundle and static resources from a Cloudflare CDN edge, while every live connection and
-    every request carrying personal data goes to the data center directly.
+    We serve the static client bundle and static resources from a Cloudflare CDN edge in production, with the service
+    delivering them from its configured directory as the origin of the CDN and directly in environments without a CDN,
+    while every live connection and every request carrying personal data goes to the data center directly.
 -   WHY:
     The bundle is public, identical for everyone, and cacheable, exactly what a CDN absorbs at any scale, so the start surge
     never reaches the data center; serving it from the router was rejected because the surge would compete with the live

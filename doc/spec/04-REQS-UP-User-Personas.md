@@ -1,6 +1,6 @@
 ---
 Created:  2026-06-18 10:18
-Modified: 2026-11-02 16:02
+Modified: 2026-12-21 15:02
 ---
 
 REQS: User Personas (UP)
@@ -52,8 +52,9 @@ lifecycle of the event.
 -   TYPE: Person
 -   TERM: [[TERM:administrator]]
 
-The administrator provisions the events and the streaming providers
-through the configuration of the software and, as the permanent bootstrap
+The administrator provisions the streaming providers through the
+configuration of the software, creates the events in the user interface,
+and, as the permanent bootstrap
 identity, enters every event without an access list entry and edits
 everything in it, BECAUSE the operation of the platform has to be
 reproducible from configuration and recoverable by one role that depends
@@ -103,14 +104,14 @@ and nothing else."
 -   ROLES:       [[ROLE:manager]], [[ROLE:administrator]]
 -   TERMS:       [[TERM:manager]], [[TERM:administrator]], [[TERM:registration-system]],
                  [[TERM:provider]]
--   GOAL:        Provision events and streaming providers reproducibly via configuration,
+-   GOAL:        Provision streaming providers reproducibly via configuration, create events,
                  set up events quickly and hand the access URLs back to the Event Registration
                  System, and fix anything in any event when the organizers are stuck.
 -   FRUSTRATION: Manual, error-prone event setup with access URLs that have to be copied around
                  by hand, and platforms that require per-event manual clicks and lock out the
                  very person who provisioned the events.
 
-"I provision events and streaming providers via config, set up events
+"I provision streaming providers via config, create and set up events
 and get the access URLs back to the Event Registration System quickly
 and repeatably, and when something is stuck I step into any event and
 fix it."

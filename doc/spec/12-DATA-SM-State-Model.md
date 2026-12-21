@@ -1,6 +1,6 @@
 ---
 Created:  2026-06-18 10:18
-Modified: 2026-11-02 16:39
+Modified: 2026-12-21 15:54
 ---
 
 DATA: State Model (SM)
@@ -28,7 +28,7 @@ LIFECYCLE: Event {{event}}
 ### TRANSITION
 
 -   publish; FROM: [[STATE:Planning]]; TO: [[STATE:Published]]; ACTOR: [[ROLE:manager]];
-    GUARD: The event is fully configured.;
+    GUARD: At least one channel of the event has an active resource.;
     USE-CASES: [[SCENARIO:publish-start-finish-main]];
     The event becomes visible to invited attendees.
 
@@ -157,7 +157,7 @@ LIFECYCLE: AuthorizationToken {{authtoken}}
     The token is marked spent by a successful or unsuccessful login attempt.
 
 -   `consume {{consume-automatic}}`; FROM: [[STATE:Issued]]; TO: [[STATE:Used]]; ACTOR: [[ROLE:attendee]];
-    GUARD: The event allows automatic-access URLs.;
+    GUARD: The token was pre-generated for the event.;
     RULES: [[RULE:token-format]];
     USE-CASES: [[SCENARIO:authenticate-auto]];
     The pre-generated token is marked spent by the use of an automatic-access URL carrying it.
@@ -170,7 +170,7 @@ LIFECYCLE: UserStatistic {{userstatistic}}
 ### STATE
 
 -   `Linked`; INITIAL: true;
-    The statistic is attributed to the user it was recorded for.
+    The statistic is attributed to the user it was recorded for, if it was recorded for a user at all.
 
 -   `Unlinked`; FINAL: true;
     The statistic is retained without any reference to a user.

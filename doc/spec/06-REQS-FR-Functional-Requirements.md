@@ -1,6 +1,6 @@
 ---
 Created:  2026-06-18 10:18
-Modified: 2026-09-05 01:00
+Modified: 2026-12-21 16:01
 ---
 
 REQS: Functional Requirements (FR)
@@ -94,14 +94,16 @@ REQS: Functional Requirements (FR)
     The system MUST display an attendee's name on messages as full
     "Firstname Lastname", first name only, or anonymous per event
     configuration, always exposing the email address (at least on hover)
-    and optionally deriving the name from the email if none is given,
+    and deriving the name from the local part of the email address if
+    none is given,
     BECAUSE events differ in how much attendee identity should be
     revealed.
 
 -   REQUIREMENT: Personal Display Filtering {{display-options}}; PRIORITY: SHOULD;
     GROUP: [[GROUP:client-experience]];
-    The system SHOULD let an attendee choose to see only their own
-    messages and questions or also those of others, BECAUSE attendees
+    The system SHOULD let an attendee filter the questions by all,
+    forwarded, answered, or own ones and the chat messages by all or
+    own ones, BECAUSE attendees
     want to track their own contributions without distraction.
 
 -   REQUIREMENT: Client-Side Sentiment Analysis {{client-sentiment}}; PRIORITY: COULD;
@@ -248,8 +250,8 @@ REQS: Functional Requirements (FR)
     DEPENDS-ON: [[REQUIREMENT:authentication]];
     PREMISES: [[PREMISE:message-personal-data]];
     The system MUST require event attendees to give explicit consent
-    before participating under defined conditions, in addition to prior
-    platform consent, BECAUSE consent is both a legal safeguard and a
+    before participating under the conditions the event defines,
+    BECAUSE consent is both a legal safeguard and a
     psychological hurdle against prohibited stream sharing.
 
 -   REQUIREMENT: Login and Interaction Messages {{info-messages}}; PRIORITY: SHOULD;
@@ -321,10 +323,9 @@ REQS: Functional Requirements (FR)
 -   REQUIREMENT: User Statistics {{user-stats}}; PRIORITY: SHOULD;
     GROUP: [[GROUP:statistics]];
     DEPENDS-ON: [[REQUIREMENT:event-stats]];
-    The system SHOULD record viewer statistics including country,
-    browser, device, and viewport, using country to select the default
-    application language on first use, BECAUSE audience composition
-    informs both reporting and localization.
+    The system SHOULD record viewer statistics including browser,
+    device, and viewport, BECAUSE audience composition informs
+    reporting.
 
 -   REQUIREMENT: Periodic Statistics Snapshots {{stats-snapshots}}; PRIORITY: MUST;
     GROUP: [[GROUP:statistics]];
@@ -344,15 +345,17 @@ REQS: Functional Requirements (FR)
     GROUP: [[GROUP:moderating]];
     DEPENDS-ON: [[REQUIREMENT:forward-presenter]];
     The system COULD provide a dedicated presenter dashboard showing
-    forwarded inputs for processing on stage, BECAUSE the presenter
-    needs a focused working view, though its design is not yet
-    finalized.
+    the raised presenter alert with its confirmation, the forwarded
+    questions in their order with the moderator hints and their answer
+    and suspend actions, and the settled questions, BECAUSE the
+    presenter needs a focused working view on stage.
 
 -   REQUIREMENT: Multiple-Choice Feedback {{mc-feedback}}; PRIORITY: COULD;
     GROUP: [[GROUP:interaction]];
     The system COULD provide real-time multiple-choice questions
-    answered by attendees, BECAUSE polls add interaction during the
-    event.
+    answered by attendees through the embedded third-party application
+    ([[REQUIREMENT:manage-app]]), BECAUSE polls add interaction during
+    the event without the solution building a polling feature of its own.
 
 -   REQUIREMENT: Mobile Device Support {{mobile}}; PRIORITY: COULD;
     GROUP: [[GROUP:client-experience]];
@@ -365,7 +368,8 @@ REQS: Functional Requirements (FR)
     PREMISES: [[PREMISE:two-languages]], [[PREMISE:translation-service]];
     The system SHOULD let an attendee switch the display and content
     language between German and English at any time from the header,
-    applying the change immediately, BECAUSE attendees expect to read
+    starting with the browser language on first use, and applying the
+    change immediately, BECAUSE attendees expect to read
     the interface and translated messages in their preferred one of the
     two supported languages.
 

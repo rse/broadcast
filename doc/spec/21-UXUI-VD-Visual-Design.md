@@ -1,6 +1,6 @@
 ---
 Created:  2026-06-18 10:18
-Modified: 2026-11-02 16:02
+Modified: 2026-12-21 16:01
 ---
 
 #   UXUI: Visual Design (VD)
@@ -13,7 +13,7 @@ Modified: 2026-11-02 16:02
 -   TRADE-OFF: A palette bound to the corporate identity, leaving no room for event-specific branding.
 
 The interface uses the msg corporate palette with a primary msg blue
-for actions, the active channel, and own outgoing messages, neutral
+for actions, the watched channel, and own outgoing messages, neutral
 surfaces for others' messages, a warm amber tint for moderator-authored
 messages and the "under review" state, a red tint for rejected input,
 and muted italic styling for deleted messages, BECAUSE color-coded
@@ -156,7 +156,10 @@ composer.
 
 The event creation form of the administrator, showing the type scale of the
 headings, the outlined form fields, the event type selector with the
-filled selected profile, and the blue-tinted profile summary.
+filled selected profile (conference, townhall, event, meeting, or
+lecture, which presets the expected audience size and the moderation
+settings of the new event without being stored), and the blue-tinted
+profile summary.
 
 ##  MOCKUP: Chat Moderation Board {{mockup-moderator-chat}}
 
@@ -190,4 +193,4 @@ annotations and the presenter alert composer.
 
 The presenter view for the studio screen with the enlarged type scale,
 the amber presenter alert banner, the forwarded questions with their
-filled answer buttons, and the private moderator chat.
+filled answer buttons, and the settled questions.

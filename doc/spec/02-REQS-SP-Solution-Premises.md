@@ -1,6 +1,6 @@
 ---
 Created:  2026-08-30 14:00
-Modified: 2026-08-30 14:00
+Modified: 2026-12-21 15:02
 ---
 
 REQS: Solution Premises (SP)
@@ -13,8 +13,8 @@ REQS: Solution Premises (SP)
 -   FAILURE-IMPACT:     High
 -   CONSEQUENCE:        Without an attendee list ahead of the event, no individual access URLs
                         can be generated and returned, so the event has to fall back onto an
-                        access email pattern or onto anonymous access.
--   MITIGATION:         Access email patterns and anonymous access remain available as fallback
+                        access email pattern or onto anonymous viewing without interaction.
+-   MITIGATION:         Access email patterns and anonymous viewing remain available as fallback
                         access modes of an event.
 
 The audience of an event is registered in the Event Registration System before the event takes

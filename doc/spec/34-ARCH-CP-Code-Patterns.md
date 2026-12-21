@@ -1,6 +1,6 @@
 ---
 Created:  2026-10-04 12:00
-Modified: 2026-10-04 12:00
+Modified: 2026-12-21 16:01
 ---
 
 ARCH: Code Patterns (CP)
@@ -71,7 +71,9 @@ export const authorize = async (db: DB, session: Session, operation: Operation,
 -   DECIDED-BY: [[DECISION:typed-sql]], [[DECISION:postgresql-store]]
 -   TOOLS:      [[COMPONENT:persistence-layer]], [[TS.TIER:Database.COMPONENT:database]]
 -   USES:       [[CODE-PATTERN:permission-check]]
--   AVOID:      a query assembled outside the DAO of its entity, or a DAO writing the table of another entity
+-   AVOID:      a query assembled outside the DAO of its entity, or a DAO writing the table of another entity,
+                except a lifecycle DAO writing the entities of its aggregate within one transaction (e.g. the
+                anonymization on event finish)
 
 Every entity of the Data Model is persisted through exactly one Data
 Access Object class (`app-db-dao-dm-*.ts`, a lifecycle-carrying entity

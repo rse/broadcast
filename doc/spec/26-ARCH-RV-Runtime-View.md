@@ -1,6 +1,6 @@
 ---
 Created:  2026-11-01 12:00
-Modified: 2026-11-01 12:00
+Modified: 2026-12-21 15:02
 ---
 
 #   ARCH: Runtime View (RV)
@@ -25,7 +25,7 @@ the one place where the login depends on a system outside of the solution.
     The relay forwards the request to the authentication module of the service.
 
 -   store token; FROM: [[FV.auth]]; TO: [[FV.database]];
-    The authentication module stores the hashed six-digit token with its expiry.
+    The authentication module stores the six-digit token in plain text with its expiry.
 
 -   token stored; FROM: [[FV.database]]; TO: [[FV.auth]]; KIND: Return;
     The database confirms the stored token.

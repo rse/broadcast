@@ -1,6 +1,6 @@
 ---
 Created:  2026-08-30 12:00
-Modified: 2026-11-02 16:39
+Modified: 2026-12-21 16:01
 ---
 
 DATA: Authorization Model (AM)
@@ -10,10 +10,17 @@ DATA: Authorization Model (AM)
 
 -   Enter the Event {{attendee-enter-event}}; ROLE: [[ROLE:attendee]]; ENTITY: [[ENTITY:Event]]; OPERATIONS: Read;
     STATES: [[STATE:Published]], [[STATE:Running]];
-    CONDITION: The email of the attendee is on the access list or matches the access email pattern of the event, or the event allows anonymous access.;
+    CONDITION: The email of the attendee is on the access list or matches the access email pattern of the event.;
     RULES: [[RULE:access-grant]], [[RULE:no-accounts]];
     USE-CASES: [[SCENARIO:join-event-watch]], [[SCENARIO:authenticate-denied]];
     The attendee sees the event with its login and interaction information, but none of its configuration.
+
+-   Watch Anonymously {{attendee-watch-anonymously}}; ROLE: [[ROLE:attendee]]; ENTITY: [[ENTITY:Event]]; OPERATIONS: Read;
+    STATES: [[STATE:Published]], [[STATE:Running]];
+    CONDITION: The event allows anonymous access, and the attendee holds no session.;
+    RULES: [[RULE:anonymous-viewing]], [[RULE:client-channel]];
+    USE-CASES: [[SCENARIO:join-event-watch]];
+    The visitor without a login sees the event, plays the stream of the channel of its choice, and reports its viewer information, but sends, likes, and edits no message.
 
 -   Prove the Email Address {{attendee-prove-email}}; ROLE: [[ROLE:attendee]]; ENTITY: [[ENTITY:AuthorizationToken]];
     OPERATIONS: [[TRANSITION:send]], [[consume]], [[consume-automatic]];
@@ -22,11 +29,11 @@ DATA: Authorization Model (AM)
     USE-CASES: [[USE-CASE:authenticate]];
     The attendee requests, receives, and returns the one-time token of their own login challenge.
 
--   Watch the Active Channel {{attendee-watch-channel}}; ROLE: [[ROLE:attendee]]; ENTITY: [[ENTITY:Channel]]; OPERATIONS: Read;
+-   Watch the Channels {{attendee-watch-channel}}; ROLE: [[ROLE:attendee]]; ENTITY: [[ENTITY:Channel]]; OPERATIONS: Read;
     CONDITION: The channel belongs to the event the attendee entered.;
-    RULES: [[RULE:single-channel]];
+    RULES: [[RULE:single-channel]], [[RULE:initial-channel]], [[RULE:client-channel]];
     USE-CASES: [[SCENARIO:join-event-watch]], [[SCENARIO:switch-provider-failover]];
-    The attendee sees the channels of the event and follows the active one.
+    The attendee sees the channels of the event and watches a channel of their own choice, starting with the default one.
 
 -   Play the Active Resource {{attendee-play-resource}}; ROLE: [[ROLE:attendee]]; ENTITY: [[ENTITY:Resource]]; OPERATIONS: Read;
     CONDITION: The resource backs a channel of the event the attendee entered.;
@@ -53,11 +60,11 @@ DATA: Authorization Model (AM)
     The attendee reads the messages which passed the moderation, with their texts and like counts, under the sender name the event configures.
 
 -   Track Own Messages {{attendee-track-own}}; ROLE: [[ROLE:attendee]]; ENTITY: [[ENTITY:Message]]; OPERATIONS: Read;
-    STATES: [[STATE:Pending]];
+    STATES: [[STATE:Pending]], [[STATE:Rejected]];
     CONDITION: The attendee is the sender of the message.;
     RULES: [[RULE:moderation-gate]];
     USE-CASES: [[SCENARIO:ask-question-moderated]], [[SCENARIO:chat-pending-private]];
-    The attendee sees their own messages while they still await the moderation decision.
+    The attendee sees their own messages while they await the moderation decision, and tinted once rejected.
 
 -   Correct Own Messages {{attendee-edit-own}}; ROLE: [[ROLE:attendee]]; ENTITY: [[ENTITY:Message]];
     OPERATIONS: Update, Delete, [[TRANSITION:resubmit]];
@@ -92,6 +99,17 @@ DATA: Authorization Model (AM)
     USE-CASES: [[USE-CASE:steer-presenter]];
     The moderator raises the presenter alert and advances the active agenda point, but changes no other setting of the event.
 
+-   Follow the Agenda {{moderator-follow-agenda}}; ROLE: [[ROLE:moderator]]; ENTITY: [[ENTITY:AgendaPoint]]; OPERATIONS: Read;
+    CONDITION: The agenda point belongs to the event the moderator holds the Moderator role of.;
+    USE-CASES: [[SCENARIO:steer-presenter-agenda]];
+    The moderator sees the agenda of the event to advance its active agenda point.
+
+-   Watch the Channels {{moderator-watch-channel}}; ROLE: [[ROLE:moderator]]; ENTITY: [[ENTITY:Channel]]; OPERATIONS: Read;
+    CONDITION: The channel belongs to the event the moderator holds the Moderator role of.;
+    RULES: [[RULE:single-channel]];
+    USE-CASES: [[USE-CASE:moderate]];
+    The moderator watches the stream of the event while moderating.
+
 -   Review All Messages {{moderator-read-messages}}; ROLE: [[ROLE:moderator]]; ENTITY: [[ENTITY:Message]]; OPERATIONS: Read;
     CONDITION: The message belongs to the event the moderator holds the Moderator role of.;
     USE-CASES: [[SCENARIO:moderate-forward]], [[SCENARIO:moderate-chat-public]], [[SCENARIO:moderate-chat-answer]];
@@ -116,10 +134,11 @@ DATA: Authorization Model (AM)
     The moderator marks a forwarded question answered or suspended on behalf of the presenter.
 
 -   Move Chats to Support {{moderator-move-support}}; ROLE: [[ROLE:moderator]]; ENTITY: [[ENTITY:Message]]; OPERATIONS: Update;
+    STATES: [[STATE:Pending]], [[STATE:Accepted]];
     CONDITION: The message is a chat, and the update is confined to turning it into a support message.;
     RULES: [[RULE:type-states]];
     USE-CASES: [[SCENARIO:moderate-chat-answer]];
-    The moderator moves a chat message which needs a clarification or support to the support lane, which hides it from the audience and leaves it visible to its sender and the moderators only.
+    The moderator moves a pending or accepted chat message which needs a clarification or support to the support lane as an accepted support message, which hides it from the audience and leaves it visible to its sender and the moderators only.
 
 -   Author Messages {{moderator-author}}; ROLE: [[ROLE:moderator]]; ENTITY: [[ENTITY:Message]]; OPERATIONS: Create;
     CONDITION: The event is running.;
@@ -136,6 +155,22 @@ DATA: Authorization Model (AM)
     CONDITION: The presenter holds the Presenter role of the event.;
     USE-CASES: [[USE-CASE:present]];
     The presenter sees the event with its agenda and presenter alert, also before it is published for the rehearsal.
+
+-   Follow the Agenda {{presenter-follow-agenda}}; ROLE: [[ROLE:presenter]]; ENTITY: [[ENTITY:AgendaPoint]]; OPERATIONS: Read;
+    CONDITION: The agenda point belongs to the event the presenter holds the Presenter role of.;
+    USE-CASES: [[USE-CASE:present]];
+    The presenter sees the agenda of the event and which agenda point is currently active.
+
+-   Watch the Channels {{presenter-watch-channel}}; ROLE: [[ROLE:presenter]]; ENTITY: [[ENTITY:Channel]]; OPERATIONS: Read;
+    CONDITION: The channel belongs to the event the presenter holds the Presenter role of.;
+    RULES: [[RULE:single-channel]];
+    USE-CASES: [[USE-CASE:present]];
+    The presenter watches the stream of the event on the stage view.
+
+-   Read the Tags {{presenter-read-tags}}; ROLE: [[ROLE:presenter]]; ENTITY: [[ENTITY:QuestionTag]]; OPERATIONS: Read;
+    CONDITION: The tag belongs to the event the presenter holds the Presenter role of.;
+    USE-CASES: [[SCENARIO:present-answer]];
+    The presenter sees the tags of the forwarded questions, including the ones reserved for moderators.
 
 -   Confirm the Alert {{presenter-confirm-alert}}; ROLE: [[ROLE:presenter]]; ENTITY: [[ENTITY:Event]]; OPERATIONS: Update;
     STATES: [[STATE:Running]];
@@ -167,6 +202,7 @@ DATA: Authorization Model (AM)
     The manager publishes, starts, and finishes the event, where finishing triggers the anonymization.
 
 -   Delete the Event {{manager-delete-event}}; ROLE: [[ROLE:manager]]; ENTITY: [[ENTITY:Event]]; OPERATIONS: Delete;
+    STATES: [[STATE:Planning]], [[STATE:Finished]];
     CONDITION: The manager holds the Manager role of the event.;
     RULES: [[RULE:manager-retained]], [[RULE:no-accounts]];
     USE-CASES: [[SCENARIO:configure-event-delete]];
@@ -174,9 +210,9 @@ DATA: Authorization Model (AM)
 
 -   Lay Out the Channels {{manager-channels}}; ROLE: [[ROLE:manager]]; ENTITY: [[ENTITY:Channel]]; OPERATIONS: Create, Read, Update, Delete;
     CONDITION: The channel belongs to the event the manager holds the Manager role of.;
-    RULES: [[RULE:single-channel]];
+    RULES: [[RULE:single-default]], [[RULE:initial-default]];
     USE-CASES: [[SCENARIO:configure-event-channels]];
-    The manager defines the channels of the event and switches the active one.
+    The manager defines the channels of the event and marks the default one.
 
 -   Switch the Resource {{manager-resources}}; ROLE: [[ROLE:manager]]; ENTITY: [[ENTITY:Resource]]; OPERATIONS: Read, Update;
     CONDITION: The update is confined to activating a resource of a channel of the event.;
@@ -194,7 +230,7 @@ DATA: Authorization Model (AM)
     CONDITION: The user is on the access list of the event the manager holds the Manager role of.;
     RULES: [[RULE:access-grant]], [[RULE:no-accounts]];
     USE-CASES: [[SCENARIO:configure-event-access]], [[SCENARIO:create-event-import]];
-    The manager invites attendees by email, individually or by importing the sheet of the Event Registration System, and removes them again, where a removed user without a role ceases to exist.
+    The manager invites attendees by email, individually or by importing the sheet of the Event Registration System, and removes them again, where the removal of a user still holding a role is refused.
 
 -   Issue Access Tokens {{manager-tokens}}; ROLE: [[ROLE:manager]]; ENTITY: [[ENTITY:AuthorizationToken]]; OPERATIONS: Create, Read;
     STATES: [[STATE:Issued]];
@@ -232,22 +268,23 @@ DATA: Authorization Model (AM)
 -   Inspect the Viewer Statistics {{manager-statistics-user}}; ROLE: [[ROLE:manager]]; ENTITY: [[ENTITY:UserStatistic]]; OPERATIONS: Read;
     CONDITION: The statistic belongs to a user of the event the manager holds the Manager role of.;
     USE-CASES: [[SCENARIO:export-data-stats]];
-    The manager inspects the audience composition by country, browser, device, and viewport.
+    The manager inspects the audience composition by browser, device, and viewport.
 
 -   Administer Every Event {{administrator-events}}; ROLE: [[ROLE:administrator]]; ENTITY: [[ENTITY:Event]];
     OPERATIONS: Create, Read, Update, Delete, [[TRANSITION:publish]], [[start]], [[start-unpublished]], [[TRANSITION:finish]];
+    CONDITION: A deletion is confined to an event in state planning or finished.;
     RULES: [[RULE:administrator-access]], [[RULE:anonymize]];
     USE-CASES: [[USE-CASE:administer-event]], [[SCENARIO:administer-event-list]];
-    The administrator provisions the events through the configuration and lists, enters, configures, runs, and deletes every event in every state through the user interface, without any access list entry.
+    The administrator creates or imports the events and lists, enters, configures, and runs every event in every state, and deletes the planned and finished ones, through the user interface, without any access list entry.
 
 -   Administer the Agenda {{administrator-agenda}}; ROLE: [[ROLE:administrator]]; ENTITY: [[ENTITY:AgendaPoint]]; OPERATIONS: Create, Read, Update, Delete;
     USE-CASES: [[USE-CASE:administer-event]];
     The administrator curates the agenda of every event and advances its active agenda point.
 
 -   Administer the Channels {{administrator-channels}}; ROLE: [[ROLE:administrator]]; ENTITY: [[ENTITY:Channel]]; OPERATIONS: Create, Read, Update, Delete;
-    RULES: [[RULE:single-channel]];
+    RULES: [[RULE:single-default]], [[RULE:initial-default]];
     USE-CASES: [[USE-CASE:administer-event]];
-    The administrator provisions the initial channels through the configuration and lays out the channels of every event, including the active one.
+    The administrator lays out the channels of every event, including the default one.
 
 -   Administer the Resources {{administrator-resources}}; ROLE: [[ROLE:administrator]]; ENTITY: [[ENTITY:Resource]]; OPERATIONS: Create, Read, Update, Delete;
     RULES: [[RULE:single-resource]];
@@ -262,7 +299,7 @@ DATA: Authorization Model (AM)
     CONDITION: The role is not an Administrator role, which the configuration alone grants and revokes.;
     RULES: [[RULE:administrator-bootstrap]], [[RULE:manager-retained]];
     USE-CASES: [[USE-CASE:administer-event]];
-    The administrator grants the initial Manager role of a provisioned event through the configuration and grants and revokes every Attendee, Manager, Moderator, and Presenter role of every event.
+    The administrator grants the initial Manager role of a created event and grants and revokes every Attendee, Manager, Moderator, and Presenter role of every event.
 
 -   Administer the Users {{administrator-users}}; ROLE: [[ROLE:administrator]]; ENTITY: [[ENTITY:User]]; OPERATIONS: Create, Read, Update, Delete;
     RULES: [[RULE:access-grant]], [[RULE:no-accounts]];

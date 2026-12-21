@@ -1,6 +1,6 @@
 ---
 Created:  2026-06-18 10:18
-Modified: 2026-09-05 01:00
+Modified: 2026-12-21 16:01
 ---
 
 #   ARCH: Functionality View (FV)
@@ -87,6 +87,9 @@ email-verified, single-session access is the core security mechanism.
 
 The translation module produces language-specific message texts via an external LLM, translating them into the supported
 languages on the fly while preserving the original, BECAUSE chat and questions must be available in both German and English.
+
+A failed translation is retried with an increasing delay, while the message stays shown in its original language
+until a retry succeeds ([[PREMISE:translation-service]]).
 
 ##  COMPONENT: Statistics Service {{statistics}}
 
