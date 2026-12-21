@@ -1,6 +1,6 @@
 ---
 Created:  2026-06-18 10:18
-Modified: 2026-09-14 16:20
+Modified: 2026-12-21 14:12
 ---
 
 #   DATA: Data Model (DM)
@@ -54,19 +54,19 @@ BECAUSE the entire data model is event-centric and every other entity hangs off 
     Unique identifier of the event used in the access URL,
     BECAUSE attendees reach a specific event by an unguessable link.
 
--   ATTRIBUTE: title (*); TYPE: `string?`; CLASSIFICATION: Public;
+-   ATTRIBUTE: title (*); TYPE: `string`; CLASSIFICATION: Public;
     Display title of the event such as "Townhall 1/23",
     BECAUSE attendees and managers need a human-readable label.
 
--   ATTRIBUTE: description (*); TYPE: `string?`;
+-   ATTRIBUTE: description (*); TYPE: `string`; DEFAULT: `""`;
     Free-text description of the event,
     BECAUSE organizers describe the purpose and content of the event.
 
--   ATTRIBUTE: begin (*); TYPE: `datetime?`;
+-   ATTRIBUTE: begin (*); TYPE: `datetime`;
     Planned start date and time of the event,
     BECAUSE attendees and operators must know when the event starts.
 
--   ATTRIBUTE: end (*); TYPE: `datetime?`;
+-   ATTRIBUTE: end (*); TYPE: `datetime`;
     Planned end date and time of the event,
     BECAUSE scheduling and the finish procedure depend on the planned end.
 
@@ -99,7 +99,8 @@ BECAUSE the entire data model is event-centric and every other entity hangs off 
     BECAUSE public events accept unauthenticated viewers.
 
 -   ATTRIBUTE: accessEmailPattern; TYPE: `string`; DEFAULT: `""`;
-    Pattern that grants access to any matching email beyond the access list,
+    CONSTRAINT: `regular expression matching the entire email case-insensitively, empty matching no email`;
+    Regular expression that grants access to any matching email beyond the access list,
     BECAUSE events can admit whole email domains without enumerating users.
 
 -   ATTRIBUTE: chatEnabled; TYPE: `boolean`; DEFAULT: `false`;
@@ -118,8 +119,8 @@ BECAUSE the entire data model is event-centric and every other entity hangs off 
     Whether chat messages may be replied to,
     BECAUSE threaded replies are appropriate only for some events.
 
--   ATTRIBUTE: chatThrottling; TYPE: `integer`; DEFAULT: `1`;
-    Maximum chat messages per user per minute,
+-   ATTRIBUTE: chatThrottling; TYPE: `integer`; DEFAULT: `10`;
+    Maximum chat messages per user within the last minute,
     BECAUSE rate limiting prevents denial-of-service abuse.
 
 -   ATTRIBUTE: chatModerator; TYPE: `boolean`; DEFAULT: `false`;
@@ -166,8 +167,8 @@ BECAUSE the entire data model is event-centric and every other entity hangs off 
     How the attendee name appears on questions,
     BECAUSE the event controls the displayed question identity.
 
--   ATTRIBUTE: questionsThrottling; TYPE: `integer`; DEFAULT: `1`;
-    Maximum questions per user per time window,
+-   ATTRIBUTE: questionsThrottling; TYPE: `integer`; DEFAULT: `10`;
+    Maximum questions per user within the last minute,
     BECAUSE rate limiting prevents abuse of the question channel.
 
 -   ATTRIBUTE: questionsPrivate; TYPE: `boolean`; DEFAULT: `false`;
@@ -247,11 +248,11 @@ BECAUSE attendees and moderators track which part of the event is currently acti
     Unique identifier of the agenda point,
     BECAUSE it is referenced as a foreign key.
 
--   ATTRIBUTE: text (*); TYPE: `string?`;
+-   ATTRIBUTE: text (*); TYPE: `string`;
     Description of the current phase of the event,
     BECAUSE the phase must be presented in human-readable form.
 
--   ATTRIBUTE: orderPosition (*); TYPE: `integer?`;
+-   ATTRIBUTE: orderPosition (*); TYPE: `integer`;
     Ordering position of the phase,
     BECAUSE agenda points have a defined sequence.
 
@@ -273,7 +274,7 @@ BECAUSE an event groups its streams by language and resolution into channels.
     Unique identifier of the channel,
     BECAUSE it is referenced as a foreign key.
 
--   ATTRIBUTE: name (*); TYPE: `string?`;
+-   ATTRIBUTE: name (*); TYPE: `string`;
     Display name of the channel such as "Digital Townhall",
     BECAUSE attendees choose between named channels.
 
@@ -307,7 +308,7 @@ BECAUSE a channel must map to concrete provider endpoints to be playable.
     Unique identifier of the resource,
     BECAUSE it is referenced as a foreign key and in the access URL.
 
--   ATTRIBUTE: providerId (*); TYPE: `string?`;
+-   ATTRIBUTE: providerId (*); TYPE: `string`;
     Provider identifier from the event configuration file,
     BECAUSE a resource binds to a specific configured streaming provider.
 
@@ -341,7 +342,7 @@ BECAUSE provider endpoints are parameterized by values an administrator supplies
     Parameter key defined in the configuration file,
     BECAUSE each provider parameter is identified by its key.
 
--   ATTRIBUTE: value (*); TYPE: `string?`;
+-   ATTRIBUTE: value (*); TYPE: `string`; DEFAULT: `""`;
     Value the administrator entered for the key,
     BECAUSE the concrete endpoint requires the supplied value.
 
@@ -381,7 +382,7 @@ BECAUSE the system holds no permanent accounts except the administrator yet must
     Unique identifier of the user,
     BECAUSE it is referenced as a foreign key.
 
--   ATTRIBUTE: email (*); TYPE: `string?`; CLASSIFICATION: Personal;
+-   ATTRIBUTE: email (*); TYPE: `string`; CONSTRAINT: `unique per event`; CLASSIFICATION: Personal;
     RETENTION: until event finish, until event deletion for a holder of the Manager role, permanently for the holder of the Administrator role;
     Concrete email address of the user,
     BECAUSE authorization tokens are sent to this address at login and roles are granted to it.
@@ -437,24 +438,24 @@ BECAUSE all event interaction is represented uniformly as messages with language
     Time the sender created the message,
     BECAUSE ordering and export require the creation time.
 
--   ATTRIBUTE: timestampAnswered; TYPE: `datetime`; DEFAULT: `Date.now()`;
-    Time the message was answered,
+-   ATTRIBUTE: timestampAnswered; TYPE: `datetime?`;
+    Time the message was answered, set only when the message is answered,
     BECAUSE the presenter records when a question was answered.
 
 -   ATTRIBUTE: state; TYPE: `enum(pending,accepted,rejected,forwarded,answered,suspended)`; DEFAULT: `pending`;
     Moderation and processing state of the message,
     BECAUSE the message moves through a defined moderation and presentation lifecycle.
 
--   ATTRIBUTE: originalLanguage; TYPE: `string?`;
+-   ATTRIBUTE: originalLanguage; TYPE: `string`;
     Language the sender originally wrote the message in,
     BECAUSE the difference between human-written and AI-translated text must always be visible.
 
--   ATTRIBUTE: senderName; TYPE: `string?`; CLASSIFICATION: Personal;
+-   ATTRIBUTE: senderName; TYPE: `string`; CLASSIFICATION: Personal;
     RETENTION: until event finish, then replaced by "Anonymous";
     Display name shown to others for the sender,
     BECAUSE the visible name depends on event naming and anonymity options.
 
--   ATTRIBUTE: presenterAnnotation; TYPE: `string?`;
+-   ATTRIBUTE: presenterAnnotation; TYPE: `string`; DEFAULT: `""`;
     Hint a moderator attaches for the presenter on forwarding,
     BECAUSE the presenter benefits from routing guidance on a forwarded message.
 
@@ -466,8 +467,8 @@ BECAUSE all event interaction is represented uniformly as messages with language
     Server-side sentiment score between -1 and 1,
     BECAUSE the analysis result is stored for display and auto-moderation.
 
--   ATTRIBUTE: edited; TYPE: `enum(none,insignificant,significant,deleted)?`;
-    Whether and how the message was changed or deleted,
+-   ATTRIBUTE: edited; TYPE: `enum(none,significant,deleted)`; DEFAULT: `none`;
+    Whether the message was changed or deleted,
     BECAUSE edits must be marked for others and edits stop once forwarded.
 
 -   RELATION: sender; TARGET: [[ENTITY:User]]; KIND: Association; ARITY: `0..1`;
@@ -494,9 +495,9 @@ BECAUSE all event interaction is represented uniformly as messages with language
     Tags attached to a question message,
     BECAUSE questions can be tagged with zero or more tags for context.
 
--   RELATION: messageText; TARGET: [[ENTITY:MessageText]]; KIND: Composition; ARITY: `1..n`;
-    The message texts of this message,
-    BECAUSE each message text can be translated to multiple languages.
+-   RELATION: messageText; TARGET: [[ENTITY:MessageText]]; KIND: Composition; ARITY: `0..n`;
+    The message texts of this message, all of them removed once the message is deleted,
+    BECAUSE a deleted message keeps only its position in the stream ([[REQUIREMENT:deleted-placeholder]]).
 
 ##  ENTITY: MessageText
 
@@ -512,11 +513,12 @@ BECAUSE a message is translated into multiple languages while retaining one orig
     Unique identifier of the message text,
     BECAUSE it is referenced as a foreign key.
 
--   ATTRIBUTE: language; TYPE: `string?`;
+-   ATTRIBUTE: language; TYPE: `string`;
     Language the text is written in,
     BECAUSE each text variant is identified by its language.
 
--   ATTRIBUTE: text; TYPE: `string?`;
+-   ATTRIBUTE: text; TYPE: `string`; CLASSIFICATION: Personal;
+    RETENTION: unlinked from its sender on event finish, until event deletion;
     The message text in the stated language,
     BECAUSE the displayed content depends on the chosen language.
 
@@ -533,15 +535,15 @@ BECAUSE questions are categorized by topic or addressed person for routing and g
     Unique identifier of the question tag,
     BECAUSE it is referenced as a foreign key.
 
--   ATTRIBUTE: text; TYPE: `unique string`;
-    Unique tag name,
+-   ATTRIBUTE: text; TYPE: `string`; CONSTRAINT: `unique per event`;
+    Name of the tag,
     BECAUSE tags are identified and displayed by their name.
 
--   ATTRIBUTE: moderatorOnly; TYPE: `boolean?`;
+-   ATTRIBUTE: moderatorOnly; TYPE: `boolean`; DEFAULT: `false`;
     Whether only a Moderator or Manager may use the tag,
     BECAUSE some tags are reserved for the moderation team.
 
--   ATTRIBUTE: group; TYPE: `string?`;
+-   ATTRIBUTE: group; TYPE: `string`; DEFAULT: `""`;
     Logical group the tag belongs to such as a topic or person,
     BECAUSE tags are organized into meaningful groups.
 
@@ -564,7 +566,7 @@ BECAUSE questions are categorized by topic or addressed person for routing and g
 A one-time second factor proving an attendee controls the email address used as the first factor,
 BECAUSE email-verified access is the core mechanism limiting the audience.
 
--   ATTRIBUTE: token (*); TYPE: `string?`; CONSTRAINT: `six digits as NNN-NNN`;
+-   ATTRIBUTE: token (*); TYPE: `string`; CONSTRAINT: `six digits as NNN-NNN`;
     CLASSIFICATION: Confidential; RETENTION: until validity expiry, at the latest until event finish;
     The generated one-time token for the next login attempt,
     BECAUSE the attendee proves control of the email by returning this token.
@@ -628,23 +630,23 @@ BECAUSE trend visualization of audience size and authentication flow requires re
     Time the snapshot was created,
     BECAUSE statistics are plotted over time.
 
--   ATTRIBUTE: numberOfIssuedAuthTokens (*); TYPE: `integer?`;
+-   ATTRIBUTE: numberOfIssuedAuthTokens (*); TYPE: `integer`; DEFAULT: `0`;
     Count of issued authorization tokens at the timestamp,
     BECAUSE debugging statistics track issued tokens.
 
--   ATTRIBUTE: numberOfSentAuthTokens (*); TYPE: `integer?`;
+-   ATTRIBUTE: numberOfSentAuthTokens (*); TYPE: `integer`; DEFAULT: `0`;
     Count of sent authorization tokens at the timestamp,
     BECAUSE debugging statistics track sent tokens.
 
--   ATTRIBUTE: numberOfUsedAuthTokens (*); TYPE: `integer?`;
+-   ATTRIBUTE: numberOfUsedAuthTokens (*); TYPE: `integer`; DEFAULT: `0`;
     Count of used authorization tokens at the timestamp,
     BECAUSE debugging statistics track used tokens.
 
--   ATTRIBUTE: numberOfSessionTokens (*); TYPE: `integer?`;
+-   ATTRIBUTE: numberOfSessionTokens (*); TYPE: `integer`; DEFAULT: `0`;
     Count of session tokens at the timestamp,
     BECAUSE logged-in users are derived from session tokens.
 
--   ATTRIBUTE: numberOfConnections (*); TYPE: `integer?`;
+-   ATTRIBUTE: numberOfConnections (*); TYPE: `integer`; DEFAULT: `0`;
     Count of active MQTT connections at the timestamp,
     BECAUSE active viewers differ from sessions once an attendee leaves.
 
@@ -665,7 +667,7 @@ BECAUSE organizers need per-channel popularity over time.
     Time the snapshot was created,
     BECAUSE channel statistics are plotted over time.
 
--   ATTRIBUTE: numberOfViewers (*); TYPE: `integer?`;
+-   ATTRIBUTE: numberOfViewers (*); TYPE: `integer`; DEFAULT: `0`;
     Count of viewers of the channel at the timestamp,
     BECAUSE the per-channel viewer count is the tracked metric.
 
