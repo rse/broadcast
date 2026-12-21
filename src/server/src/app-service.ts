@@ -7,32 +7,34 @@
 import MQTT, { type MqttClient }     from "mqtt"
 import MQTTp, { type Service as Svc, type Event } from "mqtt-plus"
 import { JunctionBackend }           from "@rse/junction"
-import { DateTime }                  from "luxon"
+import type { API }                  from "broadcast-common"
 import Log, { type LogLevel }        from "./app-log.js"
 import { redactUrl }                 from "./app-config.js"
 import { nanoid }                    from "nanoid"
 
-/*  the typed MQTT+ API contract provided by this server  */
-type API = {
-    "frontend/chat":  Event<(message: string) => void>
-    "backend/hello":  Svc<(name: string) => string>
-}
+/*  a function type answering asynchronously, as the service handlers do  */
+type Async<F> = F extends (...args: infer P) => infer R ? (...args: P) => Promise<R> : never
 
-/*  the interval (in milliseconds) between two "frontend/chat" heartbeat events  */
-const chatInterval = 1000
+/*  the typed MQTT+ API contract provided by this server: the services and
+    events of the shared contract (see "broadcast-common"), wrapped into
+    their MQTT+ brands  */
+export type Endpoints =
+    { [ K in keyof API.Services ]: Svc<Async<API.Services[K]>> } &
+    { [ K in keyof API.Events ]:   Event<API.Events[K]> }
 
 /*  the messaging/service layer, bridging the application to the MQTT broker
     via MQTT.js (low-level transport) and MQTT+ (high-level patterns)  */
 export default class Service {
-    private mqtt:      MqttClient      | null = null
-    private api:       MQTTp<API>      | null = null
-    private backend:   JunctionBackend | null = null
-    private chatTimer: ReturnType<typeof setInterval> | null = null
+    private mqtt:    MqttClient       | null = null
+    private api:     MQTTp<Endpoints> | null = null
+    private backend: JunctionBackend  | null = null
 
     constructor (
         private log:       Log,
         private url:       string,
-        private directory: string
+        private directory: string,
+        private ttl:       number,
+        private watch:     boolean
     ) {}
 
     /*  establish the connection to the MQTT broker and provide all services  */
@@ -118,17 +120,28 @@ export default class Service {
         const prefix    = topicPrefix === "" ? "" : `${topicPrefix}/`
         const prefixRe  = topicPrefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
         const prefixReP = topicPrefix === "" ? "" : `${prefixRe}\\/`
-        const topicRe   = new RegExp(`^${prefixReP}(.+)\\/([^/]+)\\/([^/]+)$`)
-        const api = new MQTTp<API>(mqtt, {
+        const topicRe   = new RegExp(`^${prefixReP}(?:backend|frontend)\\/([^/]+)\\/([^/]+)\\/([^/]+)$`)
+
+        /*  map the contract names onto the topic scheme of the Junction
+            broker ACL: events to the clients under "frontend/<name>", service
+            calls to the server under "backend/<name>", where the name has to
+            be a single topic level, so its slashes become dots, while the
+            shared-subscription prefix MQTT+ puts in front of it stays first  */
+        const side = (protocol: string) => protocol === "event-emission" ? "frontend" : "backend"
+        const api = new MQTTp<Endpoints>(mqtt, {
             timeout: 10 * 1000,
             codec:   "json",
-            share:   "broadcast",
-            topicMake: (name, protocol, peerId) =>
-                `${prefix}${name}/${protocol}/${peerId ?? "any"}`,
+            share:   "backend",
+            topicMake: (name, protocol, peerId) => {
+                const m     = name.match(/^(?<share>\$share\/[^/]+\/)?(?<base>.+)$/)!
+                const share = m.groups!.share ?? ""
+                const base  = m.groups!.base.replaceAll("/", ".")
+                return `${share}${prefix}${side(protocol)}/${base}/${protocol}/${peerId ?? "any"}`
+            },
             topicMatch: (topic) => {
                 const m = topic.match(topicRe)
                 return m ? {
-                    name: m[1],
+                    name: m[1].replaceAll(".", "/"),
                     operation: m[2],
                     peerId: m[3] === "any" ? undefined : m[3]
                 } : null
@@ -136,36 +149,20 @@ export default class Service {
         })
         this.api = api
         api.on("log", async (log) => {
-            const level = log.level as LogLevel
+            /*  demote the per-message MQTT+ traffic, which otherwise floods
+                the info level, e.g. with every chunk of a fetched resource  */
+            const level = (log.level === "info" ? "debug" : log.level) as LogLevel
             if (this.log.enabled(level)) {
                 await log.resolve()
                 this.log.write(level, `MQTT+: ${log.msg}`)
             }
         })
 
-        /*  provide the "backend/hello" service  */
-        await api.service("backend/hello", (name: string) => {
-            this.log.write("info", `backend/hello: ${name}`)
-            return `Hello, ${name}!`
-        })
-
-        /*  emit the current date and time as a chat message to all connected
-            clients, once per second, via the "frontend/chat" event  */
-        this.log.write("info", `emitting frontend/chat events every ${chatInterval}ms`)
-        this.chatTimer = setInterval(() => {
-            const message = DateTime.now().toISO()
-            api.emit("frontend/chat", message).then(() => {
-                this.log.write("debug", `frontend/chat: ${message}`)
-            }).catch((err: unknown) => {
-                const msg = err instanceof Error ? err.message : String(err)
-                this.log.write("warning", `frontend/chat: failed to emit event: ${msg}`)
-            })
-        }, chatInterval)
-        this.chatTimer.unref()
-
         /*  provide the static client content via the Junction backend
-            (re-using its "backend/fetch" serving, but without driving
-            its filesystem watcher, so a Junction frontend can fetch it)  */
+            (re-using its "backend/fetch" serving, so a Junction frontend can
+            fetch it), driving its filesystem watcher in the one watching
+            worker, as the frontend caches the fetched content until the
+            watcher reports its change  */
         this.log.write("info", `serving static content from ${this.directory} via Junction`)
         const level = this.log.getLevel()
         const backend = new JunctionBackend({
@@ -174,11 +171,19 @@ export default class Service {
             topic:     topicPrefix,
             logLevel:  level === "warning" ? "warn" : level,
             logSink:   (record) => {
-                const level = record.level === "warn" ? "warning" : record.level
-                this.log.write(level, `junction: ${record.msg}`)
+                /*  demote the per-message MQTT+ traffic of Junction as well,
+                    which Junction itself logs at the info level up to 0.9.11  */
+                const level = record.level === "warn" ? "warning" :
+                    record.level === "info" && record.msg.startsWith("MQTT+:") ? "debug" : record.level
+                if (this.log.enabled(level))
+                    this.log.write(level, `junction: ${record.msg}`)
             },
-            watch:     false,
-            exclude:   [],
+            watch:     this.watch,
+            ttl:       this.ttl,
+
+            /*  report no change of a source map, whose immediate re-fetch by
+                the frontend is large and only serves debugging  */
+            exclude:   [ "**/*.map" ],
             timeout:   10 * 1000,
             codec:     "json",
             share:     "broadcast"
@@ -187,13 +192,16 @@ export default class Service {
         this.backend = backend
     }
 
+    /*  the established high-level MQTT+ API layer, on which the business
+        services are provided (see "app-api.ts")  */
+    endpoints (): MQTTp<Endpoints> {
+        if (this.api === null)
+            throw new Error("messaging layer not connected")
+        return this.api
+    }
+
     /*  gracefully tear down the API layer and close the broker connection  */
     async disconnect (): Promise<void> {
-        if (this.chatTimer !== null) {
-            clearInterval(this.chatTimer)
-            this.chatTimer = null
-            this.log.write("info", "stopped emitting frontend/chat events")
-        }
         if (this.backend !== null) {
             await this.backend.stop()
             this.backend = null

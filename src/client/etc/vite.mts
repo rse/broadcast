@@ -10,6 +10,8 @@ import TailwindPlugin    from "@tailwindcss/vite"
 import { nodePolyfills } from "vite-plugin-node-polyfills"
 import SvgLoader         from "vite-svg-loader"
 import { fileURLToPath } from "node:url"
+import fs                from "node:fs"
+import path              from "node:path"
 
 /*  resolve the polyfill shims to absolute paths, as npm may nest the plugin (next to Vite)
     under "src/client/node_modules", where dependencies in "node_modules" cannot resolve it  */
@@ -35,6 +37,36 @@ const absolutize = (alias: unknown) => {
     }
 }
 
+/*  skip writing the output files whose content did not change, so a
+    rebuild in watch mode keeps their timestamps and the server delivering
+    them refreshes only the changed ones, where a chunk on disk carries the
+    source map reference its output appends only on writing  */
+const skipUnchanged: Vite.Plugin = {
+    name:    "skip-unchanged-output",
+    apply:   "build",
+    enforce: "post",
+    generateBundle: {
+        /*  run after the plugins emitting the HTML and CSS files  */
+        order: "post",
+        handler (options, bundle) {
+            if (options.dir === undefined)
+                return
+            for (const [ fileName, output ] of Object.entries(bundle)) {
+                const file = path.join(options.dir, fileName)
+                if (!fs.existsSync(file))
+                    continue
+                const next    = output.type === "chunk" ? output.code : output.source
+                const current = fs.readFileSync(file)
+                const strip   = (code: string) => code.replace(/\n?\/\/# sourceMappingURL=\S+\s*$/, "")
+                if (typeof next === "string" ?
+                    strip(current.toString("utf8")) === strip(next) :
+                    Buffer.from(next).equals(current))
+                    Reflect.deleteProperty(bundle, fileName)
+            }
+        }
+    }
+}
+
 export default Vite.defineConfig(({ command, mode }) => ({
     logLevel: "info",
     base: "",
@@ -43,6 +75,7 @@ export default Vite.defineConfig(({ command, mode }) => ({
         VuePlugin(),
         TailwindPlugin(),
         SvgLoader(),
+        skipUnchanged,
         nodePolyfills({
             include: [ "events", "stream", "path", "fs", "os", "buffer" ],
             globals: { Buffer: true, process: true }

@@ -5,3 +5,159 @@
 */
 
 @import "tailwindcss";
+
+/*  the dark theme is switched by the "data-theme" attribute of the root element (SPEC-VD theme)  */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/*  the semantic color roles of the light theme (SPEC-VD color-palette):
+    the msg blue for actions, the active channel, and own messages, neutral
+    surfaces for the messages of others, an amber tint for moderator
+    messages and the "under review" state, and a red tint for rejected input  */
+@theme {
+    --color-bg-1:      #ffffff;
+    --color-bg-2:      #f4f5f7;
+    --color-bg-3:      #eceef1;
+    --color-fg-1:      #8a8f98;
+    --color-fg-2:      #6b7079;
+    --color-fg-3:      #3f434a;
+    --color-fg-4:      #22252a;
+    --color-fg-5:      #0d0f12;
+    --color-line:      #d9dce1;
+    --color-acc:       #1e64a8;
+    --color-acc-dark:  #123e6a;
+    --color-acc-fg:    #1e64a8;
+    --color-acc-bg:    #e3eefa;
+    --color-stage-bg:  #e6f0fb;
+    --color-own-bg:    #e8f1fb;
+    --color-mod-bg:    #fde8d2;
+    --color-mod-fg:    #8a4b0f;
+    --color-reject-bg: #fbe1e1;
+    --color-reject-fg: #b42318;
+    --color-warn-bg:   #fff3cd;
+    --color-warn-fg:   #7a5a00;
+    --color-safe:      #1f8a4c;
+    --color-iffy:      #b7791f;
+    --color-risk:      #c53030;
+    --font-sans:       "TypoPRO Source Sans Pro", sans-serif;
+}
+
+@layer base {
+    /*  the semantic color roles of the dark theme (SPEC-VD theme)  */
+    html[data-theme="dark"] {
+        --color-bg-1:      #1a1a1a;
+        --color-bg-2:      #242424;
+        --color-bg-3:      #2e2e2e;
+        --color-fg-1:      #808080;
+        --color-fg-2:      #a0a0a0;
+        --color-fg-3:      #c0c0c0;
+        --color-fg-4:      #e0e0e0;
+        --color-fg-5:      #ffffff;
+        --color-line:      #3a3a3a;
+        --color-acc:       #4f8fd0;
+        --color-acc-dark:  #336699;
+        --color-acc-fg:    #90c0f0;
+        --color-acc-bg:    #1d3550;
+        --color-stage-bg:  #1f2a36;
+        --color-own-bg:    #1d3550;
+        --color-mod-bg:    #4a3517;
+        --color-mod-fg:    #f0c080;
+        --color-reject-bg: #4a1f1f;
+        --color-reject-fg: #f08080;
+        --color-warn-bg:   #4a3d10;
+        --color-warn-fg:   #f0d070;
+        --color-safe:      #60c090;
+        --color-iffy:      #e0b050;
+        --color-risk:      #f08080;
+    }
+
+    html,
+    body {
+        @apply m-0 p-0 w-screen h-screen overflow-hidden text-fg-3 bg-bg-1 font-sans font-normal text-[11pt];
+    }
+
+    /*  the shared shape language (SPEC-VD shape): 6px rounded fields with a
+        hairline border, and pill-shaped buttons with the primary action filled
+        and the secondary action outlined  */
+    button {
+        @apply px-[0.9rem] py-[0.35rem] border border-line rounded-full bg-bg-1 text-fg-4 font-sans text-[0.9rem] cursor-pointer;
+        @apply transition-[background-color,border-color] duration-150 ease-[ease];
+        @apply hover:enabled:border-acc disabled:opacity-50 disabled:cursor-not-allowed;
+        @apply focus-visible:outline-2 focus-visible:outline-acc focus-visible:outline-offset-1;
+    }
+    input,
+    textarea,
+    select {
+        @apply box-border px-[0.7rem] py-[0.45rem] border border-line rounded-[6px] bg-bg-1 text-fg-4 font-sans text-[0.95rem] select-text;
+        @apply focus:outline-2 focus:outline-acc focus:-outline-offset-1;
+    }
+
+    /*  only a text field is greyed when read-only, as a select list always
+        matches ":read-only", not being editable by typing  */
+    input,
+    textarea {
+        @apply read-only:bg-bg-2;
+    }
+    input[type="checkbox"],
+    input[type="radio"] {
+        @apply w-auto accent-acc;
+    }
+}
+
+/*  the shared component classes of the views, each keeping the hover
+    feedback of the base button wherever it overrides its border color  */
+@layer components {
+    button.primary {
+        @apply border-acc-dark bg-acc-dark text-white hover:enabled:border-acc hover:enabled:bg-acc;
+    }
+    button.danger {
+        @apply border-reject-fg text-reject-fg hover:enabled:border-acc;
+    }
+    button.icon {
+        @apply px-[0.4rem] py-[0.2rem] border-transparent bg-transparent text-fg-2 hover:enabled:border-acc hover:enabled:text-acc;
+    }
+    .segmented {
+        @apply inline-flex p-[0.15rem] border border-line rounded-full;
+    }
+    .segmented button {
+        @apply border-transparent bg-transparent text-fg-2 hover:enabled:border-acc;
+    }
+    .segmented button.active {
+        @apply bg-bg-3 text-acc-fg font-bold;
+    }
+    .pill {
+        @apply px-[0.7rem] py-[0.15rem] border border-line rounded-full bg-bg-1 text-fg-3 text-[0.85rem] hover:enabled:border-acc;
+    }
+    .pill.active {
+        @apply border-acc bg-acc-bg text-acc-fg;
+    }
+    .chip {
+        @apply inline-block px-[0.55rem] py-[0.1rem] rounded-full bg-bg-3 text-fg-3 text-[0.8rem];
+    }
+    .label {
+        @apply text-[0.8rem] text-fg-2;
+    }
+    .html-info {
+        @apply select-text;
+    }
+    .html-info a {
+        @apply text-acc-fg;
+    }
+
+    /*  the dropdown menus and select lists of the header, cards, messages, and composer  */
+    .menu {
+        @apply z-50 p-1 border border-line rounded-[6px] bg-bg-1 shadow-[0_0.25rem_0.75rem_rgb(0_0_0/20%)];
+    }
+    .menu-item {
+        @apply flex items-center gap-2 px-3 py-[0.35rem] rounded-[4px] text-fg-4 cursor-pointer outline-none data-highlighted:bg-acc-bg;
+    }
+
+    /*  the tabs of the attendee sidebar and of the configuration  */
+    .tab-list {
+        @apply flex flex-wrap gap-1 border-b border-line;
+    }
+    .tab-trigger {
+        @apply px-[0.9rem] py-2 border-0 border-b-2 border-transparent rounded-none bg-transparent text-fg-2 hover:enabled:border-acc;
+        @apply data-[state=active]:border-acc data-[state=active]:text-acc-fg data-[state=active]:font-bold;
+    }
+}
+

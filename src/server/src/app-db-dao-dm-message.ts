@@ -23,6 +23,13 @@ export type MessageDraft = Omit<Draft<Message>, "state" | "senderId" | "senderNa
 /*  the sentiment score below which a message is improper (SPEC-DR sentiment-threshold)  */
 const sentimentThreshold = -0.1
 
+/*  the states a message of a type may use (SPEC-DR type-states)  */
+export const typeStates: Record<MessageType, MessageState[]> = {
+    Question: [ "pending", "accepted", "rejected", "forwarded", "answered", "suspended" ],
+    Chat:     [ "pending", "accepted", "rejected" ],
+    Support:  [ "accepted" ]
+}
+
 /*  the number of likes of a message, counted from its liker relation  */
 export const likeCount = sql<number>`(SELECT count(*)::int FROM ${schema.messageLiker}
     WHERE ${schema.messageLiker.messageId} = ${schema.messages.messageId})`
@@ -33,7 +40,9 @@ const moderated = (event: Event, type: MessageType): boolean =>
 
 /*  the sender name of a new message: the override of a moderator (SPEC-DR
     moderator-accept), the anonymous sender the event allows, or the name
-    appearance of the event (SPEC-DM chatName, questionsName)  */
+    appearance of the event (SPEC-DM chatName, questionsName), derived from
+    the local part of the email address where the user has no such name
+    (SPEC-FR name-appearance)  */
 const senderNameOf = (session: Session, event: Event, type: MessageType, override?: string): string => {
     const display   = type === "Question" ? event.questionsName          : event.chatName
     const anonymous = type === "Question" ? event.questionsAllowAnonymous : event.chatAllowAnonymous
@@ -47,10 +56,8 @@ const senderNameOf = (session: Session, event: Event, type: MessageType, overrid
     }
     else if (display === "anonymous" || user === null)
         return "Anonymous"
-    else if (display === "firstname")
-        return user.firstname
-    else
-        return `${user.firstname} ${user.lastname}`.trim()
+    const name = display === "firstname" ? user.firstname : `${user.firstname} ${user.lastname}`.trim()
+    return name === "" ? user.email.split("@")[0] : name
 }
 
 /*  the initial state of a new message, following the SPEC-SM transitions of
@@ -100,12 +107,13 @@ export class MessageDAO {
                 .values(questionTagIds.map((questionTagId) => ({ messageId, questionTagId })))
     }
 
-    /*  internal helper: load a message with its texts, its question tags, and
-        the like of the session user on it  */
+    /*  internal helper: load a message with its sender, its texts, its
+        question tags, and the like of the session user on it  */
     private load (db: Executor, session: Session, messageId: string) {
         return db.query.messages.findFirst({
             where: eq(schema.messages.messageId, messageId),
             with:  {
+                sender:       true,
                 texts:        true,
                 questionTags: true,
                 liker:        { where: session.user === null ? sql`false` : eq(schema.messageLiker.userId, session.user.userId) }
@@ -153,8 +161,8 @@ export class MessageDAO {
     }
 
     /*  list the messages of an event the session may read in their creation
-        order, each with its texts, its question tags, and the like of the
-        session user on it  */
+        order, each with its sender, its texts, its question tags, and the
+        like of the session user on it  */
     async list (session: Session, eventId: string): Promise<Graph<Message>[]> {
         const db   = this.core.require()
 
@@ -163,6 +171,7 @@ export class MessageDAO {
             where:   eq(schema.messages.eventId, eventId),
             orderBy: asc(schema.messages.timestamp),
             with:    {
+                sender:       true,
                 texts:        true,
                 questionTags: true,
                 liker:        { where: session.user === null ? sql`false` : eq(schema.messageLiker.userId, session.user.userId) }
@@ -173,8 +182,8 @@ export class MessageDAO {
         return this.core.readable(session, "Message", rows)
     }
 
-    /*  read a message with its texts, its question tags, and the like of the
-        session user on it  */
+    /*  read a message with its sender, its texts, its question tags, and the
+        like of the session user on it  */
     async read (session: Session, messageId: string): Promise<Graph<Message> | undefined> {
         /*  load the row, if it exists  */
         const row = await this.load(this.core.require(), session, messageId)
@@ -185,13 +194,31 @@ export class MessageDAO {
         return row
     }
 
+    /*  internal helper: the changes of a message whose text was revised: an
+        accepted one is resubmitted to the moderation where the event moderates
+        messages of its type, where the sentiment score of the new text decides
+        a pending one again (SPEC-SM resubmit, accept-sentiment, reject-sentiment)  */
+    private async revision (db: Executor, session: Session, row: Message, sentimentScore?: number | null): Promise<Partial<Message>> {
+        const data: Partial<Message> = sentimentScore === undefined ? {} : { sentimentScore }
+        if (row.state !== "accepted" && row.state !== "pending")
+            return data
+        const event = this.core.found(await db.query.events.findFirst({ where: eq(schema.events.eventId, row.eventId) }), "Event", row.eventId)
+        if (moderated(event, row.type)) {
+            if (row.state === "accepted")
+                await this.core.authorize(session, "resubmit", "Message", row)
+            data.state = initialStateOf(session, event, row.type, sentimentScore ?? null)
+        }
+        return data
+    }
+
     /*  update the changed attributes of a message and, if loaded, its
         question tags and its text of the original language, where a new text
         is marked as an edit, drops the stale translations, and resubmits an
         accepted message to the moderation if the event moderates messages of
-        its type (SPEC-SM resubmit); the like count is derived and hence
-        never written here  */
-    async update (session: Session, message: Graph<Message>): Promise<Graph<Message>> {
+        its type (SPEC-SM resubmit), where the sentiment score of a new text
+        decides it again (SPEC-SM accept-sentiment, reject-sentiment); the
+        like count is derived and hence never written here  */
+    async update (session: Session, message: Graph<Message>, sentimentScore?: number | null): Promise<Graph<Message>> {
         const db      = this.core.require()
         const id      = message.messageId
 
@@ -210,22 +237,26 @@ export class MessageDAO {
         if (Object.keys(changes).length === 0)
             return row
 
+        /*  confine a type change to moving a pending or accepted chat to the
+            support lane, the only one the lifecycle defines, where it becomes
+            an accepted support message, the one state of its new type
+            (SPEC-AM moderator-move-support, SPEC-DR type-states)  */
+        if (changes.type !== undefined
+            && (row.type !== "Chat" || changes.type !== "Support" || (row.state !== "pending" && row.state !== "accepted")))
+            throw new Error(`Message "${id}" of type "${row.type}" in state "${row.state}" cannot become a "${changes.type}"`)
+
         /*  authorize the update on the stored row for the changed attributes  */
         await this.core.authorize(session, "update", "Message", row, changes)
         const { text: newText, questionTags, ...columns } = changes
         const data: Partial<Message> = { ...columns }
 
-        /*  a new text marks the message as edited and resubmits an accepted one to the moderation  */
-        if (newText !== undefined) {
-            data.edited ??= "significant"
-            if (row.state === "accepted") {
-                const event = this.core.found(await db.query.events.findFirst({ where: eq(schema.events.eventId, row.eventId) }), "Event", row.eventId)
-                if (moderated(event, row.type)) {
-                    await this.core.authorize(session, "resubmit", "Message", row)
-                    data.state = "pending"
-                }
-            }
-        }
+        /*  a moved pending chat becomes accepted as a support message  */
+        if (changes.type !== undefined && !typeStates[changes.type].includes(row.state))
+            data.state = "accepted"
+
+        /*  a new text marks the message as edited and resubmits it  */
+        if (newText !== undefined)
+            Object.assign(data, { edited: data.edited ?? "significant", ...await this.revision(db, session, row, sentimentScore) })
 
         /*  bundle multiple operations into a single transaction  */
         return db.transaction(async (tx) => {

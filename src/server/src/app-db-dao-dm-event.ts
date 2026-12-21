@@ -19,12 +19,16 @@ export class EventDAO {
         protected core: DB
     ) {}
 
-    /*  create a new event  */
+    /*  create a new event, which has no agenda point to activate yet  */
     async create (session: Session, draft: Draft<Event>): Promise<Event> {
         const db = this.core.require()
 
         /*  authorize the creation on the draft  */
         await this.core.authorize(session, "create", "Event", draft)
+
+        /*  reject an active agenda point, as none can belong to the new event  */
+        if (draft.activeAgendaPointId !== undefined && draft.activeAgendaPointId !== null)
+            throw new Error("a new event has no agenda point to activate")
 
         /*  store the draft  */
         const [ row ] = await db.insert(schema.events).values(draft).returning()
@@ -56,7 +60,8 @@ export class EventDAO {
         return row
     }
 
-    /*  update the changed attributes of an event  */
+    /*  update the changed attributes of an event, whose active agenda point
+        has to be one of its own (SPEC-DM Event.activeAgendaPoint)  */
     async update (session: Session, event: Event): Promise<Event> {
         const db      = this.core.require()
 
@@ -70,6 +75,14 @@ export class EventDAO {
 
         /*  authorize the update on the stored row for the changed attributes  */
         await this.core.authorize(session, "update", "Event", row, changes)
+
+        /*  reject an active agenda point of another event  */
+        const agendaPointId = changes.activeAgendaPointId
+        if (agendaPointId !== undefined && agendaPointId !== null
+            && (await db.query.agendaPoints.findFirst({
+                where: and(eq(schema.agendaPoints.agendaPointId, agendaPointId), eq(schema.agendaPoints.eventId, row.eventId))
+            })) === undefined)
+            throw new Error(`AgendaPoint "${agendaPointId}" is no agenda point of Event "${row.eventId}"`)
 
         /*  write the changes, version-checked (optimistic locking)  */
         const [ stored ] = await db

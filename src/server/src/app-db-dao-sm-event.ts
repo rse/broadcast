@@ -48,10 +48,19 @@ export class EventLifecycleDAO extends EventDAO {
         return this.core.stored(stored, "Event", event.eventId)
     }
 
-    /*  publish an event (SPEC-SM publish)  */
+    /*  publish an event (SPEC-SM publish), guarded by at least one channel
+        with an active resource, so its attendees have a stream to watch  */
     async publish (session: Session, event: Event): Promise<Event> {
         /*  ensure the transition is allowed and authorized  */
         await this.transitionAllowed(session, event, { planning: "publish" })
+
+        /*  ensure the guard of the transition  */
+        const channels = await this.core.require().query.channels.findMany({
+            where: eq(schema.channels.eventId, event.eventId),
+            with:  { resources: { where: eq(schema.resources.active, true) } }
+        })
+        if (!channels.some((channel) => channel.resources.length > 0))
+            throw new Error(`Event "${event.eventId}" has no channel with an active resource`)
 
         /*  store the new state  */
         return this.setState(this.core.require(), event, "published")

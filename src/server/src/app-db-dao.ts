@@ -151,6 +151,19 @@ export default class DB {
         }
     }
 
+    /*  bootstrap the administrator user and its Administrator role from the
+        configured email (SPEC-DR administrator-bootstrap), within a single
+        transaction. It runs once in the cluster primary, before any worker
+        exists, so the workers neither race each other over it nor ever miss
+        the administrator session the service operates under.  */
+    async bootstrap (email: string): Promise<void> {
+        await this.require().transaction(async (tx) => {
+            const user = await this.user.administrator(tx, email)
+            await this.role.administrator(tx, user.userId)
+        })
+        this.log.write("info", "administrator bootstrapped from the configuration")
+    }
+
     /*  ==== SHARED HELPERS (for the entity and lifecycle DAO modules) =======  */
 
     /*  ensure the query API is available  */

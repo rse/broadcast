@@ -11,29 +11,48 @@ import type { Session }          from "./app-db-auth.js"
 import type DB                   from "./app-db-dao.js"
 
 /*  the Data Access Object (DAO) of the SPEC-DM entity UserStatistic
-    (SPEC-DM-userstatistic): a snapshot of the viewer information of a user
-    of an event, retained unlinked after the event finishes. It is one of
-    the DAO modules of the persistence layer "app-db-dao.ts", whose core
-    provides the connection, the authorization, and the shared helpers.  */
+    (SPEC-DM-userstatistic): the viewer information of a user or an
+    anonymous visitor of an event, retained unlinked after the event
+    finishes. It is one of the DAO modules of the persistence layer
+    "app-db-dao.ts", whose core provides the connection, the authorization,
+    and the shared helpers.  */
 export class UserStatisticDAO {
     constructor (
         protected core: DB
     ) {}
 
-    /*  record a new user statistics snapshot  */
-    async create (session: Session, draft: Draft<UserStatistic>): Promise<UserStatistic> {
+    /*  record a viewer report, updating the one statistic of its user within
+        the event with the time of the report (SPEC-DM UserStatistic), while
+        an anonymous visitor, without any identity to recognize it by,
+        records a statistic per report  */
+    async report (session: Session, draft: Draft<UserStatistic>): Promise<UserStatistic> {
         const db = this.core.require()
 
         /*  authorize the creation on the draft  */
         await this.core.authorize(session, "create", "UserStatistic", draft)
 
-        /*  store the draft  */
-        const [ row ] = await db.insert(schema.userStatistics).values(draft).returning()
+        /*  store the draft, or update the statistic of the user with it,
+            where an attribute absent from the report is unknown by now  */
+        const report = {
+            channelId:      draft.channelId      ?? null,
+            browserType:    draft.browserType    ?? null,
+            deviceType:     draft.deviceType     ?? null,
+            viewportWidth:  draft.viewportWidth  ?? null,
+            viewportHeight: draft.viewportHeight ?? null,
+            timestamp:      new Date()
+        }
+        const [ row ] = await db.insert(schema.userStatistics)
+            .values({ ...draft, ...report })
+            .onConflictDoUpdate({
+                target: [ schema.userStatistics.eventId, schema.userStatistics.userId ],
+                set:    { ...report, version: this.core.bump(schema.userStatistics.version) }
+            })
+            .returning()
         return row
     }
 
-    /*  list the statistics snapshots of the users of an event over time,
-        the unlinked ones of a finished event included  */
+    /*  list the viewer statistics of an event, the unlinked ones of a
+        finished event included  */
     async list (session: Session, eventId: string): Promise<UserStatistic[]> {
         const db   = this.core.require()
 

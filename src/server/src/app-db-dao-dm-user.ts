@@ -4,11 +4,12 @@
 **  Licensed under GPL 3.0 <https://spdx.org/licenses/GPL-3.0-only>
 */
 
-import { and, eq, isNull }       from "drizzle-orm"
+import { and, eq, isNull, ne }   from "drizzle-orm"
 import * as schema               from "./app-db-ddl.js"
 import type { Draft, Graph, User } from "./app-db-types.js"
 import type { Session }          from "./app-db-auth.js"
 import type DB                   from "./app-db-dao.js"
+import type { Executor }         from "./app-db-dao.js"
 
 /*  the Data Access Object (DAO) of the SPEC-DM entity User (SPEC-DM-user):
     a person within an event, or the administrator outside any event. It is
@@ -105,7 +106,37 @@ export class UserDAO {
         return this.core.stored(stored, "User", id)
     }
 
-    /*  delete a user with its roles, tokens, and likes, unlinking its statistics  */
+    /*  bootstrap the administrator user outside any event from the configured
+        email (SPEC-DR administrator-bootstrap): a configuration action of
+        the actor System, which no session authorizes, as the administrator
+        session itself originates here, run by the core within its transaction
+        (see "app-db-dao.ts"), where a former administrator user of another
+        email is deleted together with its revoked Administrator role  */
+    async administrator (db: Executor, email: string): Promise<User> {
+        /*  delete the former administrator users  */
+        await db.delete(schema.users).where(and(isNull(schema.users.eventId), ne(schema.users.email, email)))
+
+        /*  load the current administrator user, or store it  */
+        const row = await db.query.users.findFirst({ where: and(isNull(schema.users.eventId), eq(schema.users.email, email)) })
+        if (row !== undefined)
+            return row
+        const [ stored ] = await db.insert(schema.users).values({ eventId: null, email }).returning()
+        return stored
+    }
+
+    /*  read the bootstrapped administrator user, the one user outside any
+        event, from which the administrator session of the service originates
+        (hence not authorized by any session)  */
+    async readAdministrator (): Promise<User> {
+        const db  = this.core.require()
+        const row = await db.query.users.findFirst({ where: isNull(schema.users.eventId) })
+        if (row === undefined)
+            throw new Error("administrator user not bootstrapped")
+        return row
+    }
+
+    /*  delete a user with its tokens and likes, unlinking its statistics,
+        but refusing a user still holding a role (SPEC-UC configure-event-access)  */
     async delete (session: Session, user: User): Promise<void> {
         const db  = this.core.require()
         const id  = user.userId
@@ -115,6 +146,10 @@ export class UserDAO {
 
         /*  authorize the deletion on the stored row  */
         await this.core.authorize(session, "delete", "User", row)
+
+        /*  refuse the deletion of a user still holding a role  */
+        if ((await db.query.roles.findFirst({ where: eq(schema.roles.userId, id) })) !== undefined)
+            throw new Error(`User "${id}" still holds a role and cannot be removed`)
 
         /*  delete the row, version-checked (optimistic locking)  */
         const [ stored ] = await db

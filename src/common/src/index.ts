@@ -4,5 +4,5 @@
 **  Licensed under GPL 3.0 <https://spdx.org/licenses/GPL-3.0-only>
 */
 
-export * from "./types.js"
-export * from "./topics.js"
+export * as API from "./api.js"
+

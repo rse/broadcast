@@ -60,8 +60,12 @@ export class AuthorizationTokenLifecycleDAO extends AuthorizationTokenDAO {
         if (row.state === "used")
             throw new Error(`no transition "consume" of AuthorizationToken "${token.token}" allowed in state "${row.state}"`)
 
-        /*  map the current state onto its transition  */
+        /*  map the current state onto its transition, where only a token
+            pre-generated for the event, i.e. one without an expiry, may be
+            consumed without having been sent (SPEC-SM consume-automatic)  */
         const operation = row.state === "sent" ? "consume" : "consume-automatic"
+        if (operation === "consume-automatic" && row.validUntil !== null)
+            throw new Error(`AuthorizationToken "${token.token}" was not pre-generated and not sent`)
 
         /*  authorize the transition on the stored row  */
         await this.core.authorize(session, operation, "AuthorizationToken", row)

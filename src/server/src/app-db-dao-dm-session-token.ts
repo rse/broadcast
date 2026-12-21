@@ -41,12 +41,17 @@ export class SessionTokenDAO {
         })
     }
 
-    /*  list the session tokens of an event the session may read  */
-    async list (session: Session, eventId: string): Promise<SessionToken[]> {
+    /*  list the session tokens of an event the session may read, optionally
+        confined to a user  */
+    async list (session: Session, eventId: string, userId?: string): Promise<SessionToken[]> {
         const db   = this.core.require()
 
         /*  load the candidate rows  */
-        const rows = await db.query.sessionTokens.findMany({ where: eq(schema.sessionTokens.eventId, eventId) })
+        const rows = await db.query.sessionTokens.findMany({
+            where: and(
+                eq(schema.sessionTokens.eventId, eventId),
+                userId === undefined ? undefined : eq(schema.sessionTokens.userId, userId))
+        })
 
         /*  reduce to the rows the session may read  */
         return this.core.readable(session, "SessionToken", rows)

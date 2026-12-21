@@ -21,5 +21,16 @@ declare module "@nlpjs/core"
 declare module "@nlpjs/lang-en"
 declare module "@nlpjs/lang-de"
 declare module "@nlpjs/sentiment"
-declare module "multilang-sentiment"
+
+/*  the untyped "multilang-sentiment" package, confined to the part the client uses  */
+declare module "multilang-sentiment" {
+    function sentiment (phrase: string, lang?: string): { score: number, comparative: number, tokens: unknown[] }
+    export default sentiment
+}
+
+/*  the untyped "lande" package: the candidate ISO 639-3 codes with their probabilities  */
+declare module "lande" {
+    function lande (text: string): [ string, number ][]
+    export default lande
+}
 

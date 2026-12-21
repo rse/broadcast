@@ -9,6 +9,7 @@ import * as schema               from "./app-db-ddl.js"
 import type { Draft, Role }      from "./app-db-types.js"
 import type { Session }          from "./app-db-auth.js"
 import type DB                   from "./app-db-dao.js"
+import type { Executor }         from "./app-db-dao.js"
 
 /*  the Data Access Object (DAO) of the SPEC-DM entity Role (SPEC-DM-role):
     a grant of rights held by a user. It is one of the DAO modules of the
@@ -29,6 +30,17 @@ export class RoleDAO {
         /*  store the draft  */
         const [ row ] = await db.insert(schema.roles).values(draft).returning()
         return row
+    }
+
+    /*  grant the Administrator role to the bootstrapped administrator user
+        (SPEC-DR administrator-bootstrap): a configuration action of the actor
+        System, which no permission grants (see "app-db-dao-dm-user.ts")  */
+    async administrator (db: Executor, userId: string): Promise<void> {
+        const row = await db.query.roles.findFirst({
+            where: and(eq(schema.roles.userId, userId), eq(schema.roles.type, "Administrator"))
+        })
+        if (row === undefined)
+            await db.insert(schema.roles).values({ userId, type: "Administrator" })
     }
 
     /*  list the roles of a user the session may read  */

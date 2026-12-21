@@ -4,7 +4,7 @@
 **  Licensed under GPL 3.0 <https://spdx.org/licenses/GPL-3.0-only>
 */
 
-import { and, asc, eq }          from "drizzle-orm"
+import { and, asc, eq, sql }     from "drizzle-orm"
 import * as schema               from "./app-db-ddl.js"
 import type { Draft, Graph, AgendaPoint } from "./app-db-types.js"
 import type { Session }          from "./app-db-auth.js"
@@ -62,8 +62,26 @@ export class AgendaPointDAO {
         return this.core.readable(session, "AgendaPoint", rows)
     }
 
+    /*  read an agenda point with its corresponding question tags  */
+    async read (session: Session, agendaPointId: string): Promise<Graph<AgendaPoint> | undefined> {
+        const db  = this.core.require()
+
+        /*  load the row, if it exists  */
+        const row = await db.query.agendaPoints.findFirst({
+            where: eq(schema.agendaPoints.agendaPointId, agendaPointId),
+            with:  { correspondingTags: true }
+        })
+
+        /*  authorize the read on the stored row  */
+        if (row !== undefined)
+            await this.core.authorize(session, "read", "AgendaPoint", row)
+        return row
+    }
+
     /*  update the changed attributes and, if loaded, the corresponding
-        question tags of an agenda point  */
+        question tags of an agenda point, where moving it onto the position
+        of another agenda point of the event swaps both, as a position is
+        unique per event (SPEC-DM AgendaPoint.orderPosition)  */
     async update (session: Session, agendaPoint: Graph<AgendaPoint>): Promise<Graph<AgendaPoint>> {
         const db      = this.core.require()
         const id      = agendaPoint.agendaPointId
@@ -88,6 +106,15 @@ export class AgendaPointDAO {
 
         /*  bundle multiple operations into a single transaction  */
         return db.transaction(async (tx) => {
+            /*  move the agenda point occupying the new position out of the way  */
+            const other = changes.orderPosition === undefined ? undefined : await tx.query.agendaPoints.findFirst({
+                where: and(eq(schema.agendaPoints.eventId, row.eventId), eq(schema.agendaPoints.orderPosition, changes.orderPosition))
+            })
+            if (other !== undefined)
+                await tx.update(schema.agendaPoints)
+                    .set({ orderPosition: sql`(SELECT max(${schema.agendaPoints.orderPosition}) + 1 FROM ${schema.agendaPoints} WHERE ${schema.agendaPoints.eventId} = ${row.eventId})` })
+                    .where(eq(schema.agendaPoints.agendaPointId, other.agendaPointId))
+
             /*  write the changed attributes, version-checked (optimistic locking)  */
             const [ updated ] = await tx
                 .update(schema.agendaPoints)
@@ -95,6 +122,12 @@ export class AgendaPointDAO {
                 .where(and(eq(schema.agendaPoints.agendaPointId, id), eq(schema.agendaPoints.version, agendaPoint.version)))
                 .returning({ agendaPointId: schema.agendaPoints.agendaPointId })
             this.core.stored(updated, "AgendaPoint", id)
+
+            /*  move the displaced agenda point onto the old position  */
+            if (other !== undefined)
+                await tx.update(schema.agendaPoints)
+                    .set({ orderPosition: row.orderPosition, version: this.core.bump(schema.agendaPoints.version) })
+                    .where(eq(schema.agendaPoints.agendaPointId, other.agendaPointId))
 
             /*  replace the tag set by the given one  */
             if (retag) {

@@ -31,11 +31,11 @@ export class ResourceDAO {
 
         /*  bundle multiple operations into a single transaction  */
         return db.transaction(async (tx) => {
-            /*  deactivate the sibling rows first, as only one may be active  */
+            /*  deactivate the active sibling rows first, as only one may be active  */
             if (draft.active === true)
                 await tx.update(schema.resources)
                     .set({ active: false, version: this.core.bump(schema.resources.version) })
-                    .where(eq(schema.resources.channelId, draft.channelId))
+                    .where(and(eq(schema.resources.channelId, draft.channelId), eq(schema.resources.active, true)))
 
             /*  derive the activation, as one has to be active once one exists  */
             const active = draft.active === true || (await tx.query.resources.findFirst({
@@ -101,11 +101,14 @@ export class ResourceDAO {
 
         /*  bundle multiple operations into a single transaction  */
         return db.transaction(async (tx) => {
-            /*  deactivate the sibling rows first, as only one may be active  */
+            /*  deactivate the active sibling rows first, as only one may be active  */
             if (changes.active === true)
                 await tx.update(schema.resources)
                     .set({ active: false, version: this.core.bump(schema.resources.version) })
-                    .where(eq(schema.resources.channelId, row.channelId))
+                    .where(and(
+                        eq(schema.resources.channelId, row.channelId),
+                        ne(schema.resources.resourceId, id),
+                        eq(schema.resources.active, true)))
 
             /*  write the changes, version-checked (optimistic locking)  */
             const [ stored ] = await tx

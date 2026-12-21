@@ -7,26 +7,32 @@
 import MQTT, { type MqttClient }     from "mqtt"
 import MQTTp, { type Service as Svc, type Event } from "mqtt-plus"
 import { nanoid }                    from "nanoid"
+import type { API }                  from "broadcast-common"
 import Log, { type LogLevel }        from "./app-log.js"
 
-/*  the typed MQTT+ API contract consumed by this client  */
-type API = {
-    "frontend/chat":  Event<(message: string) => void>
-    "backend/hello":  Svc<(name: string) => string>
-}
+/*  the typed MQTT+ API contract consumed by this client: the services and
+    events of the shared contract (see "broadcast-common"), wrapped into
+    their MQTT+ brands  */
+type Endpoints =
+    { [ K in keyof API.Services ]: Svc<API.Services[K]> } &
+    { [ K in keyof API.Events ]:   Event<API.Events[K]> }
+
+/*  a subscription to a topic, cancelled by its destruction  */
+export type Subscription = { destroy: () => Promise<void> }
 
 /*  the messaging/service layer, bridging the application to the MQTT broker
     via MQTT.js (low-level transport) and MQTT+ (high-level patterns)  */
 export default class Service {
-    private mqtt: MqttClient    | null = null
-    private api:  MQTTp<API>    | null = null
+    private mqtt: MqttClient       | null = null
+    private api:  MQTTp<Endpoints> | null = null
 
     constructor (
-        private log: Log,
-        private url: string
+        private log:    Log,
+        private url:    string,
+        private online: (online: boolean) => void
     ) {}
 
-    /*  establish the connection to the MQTT broker and consume all services  */
+    /*  establish the connection to the MQTT broker  */
     async connect (): Promise<void> {
         /*  determine connect information from MQTT URL  */
         const url = new URL(this.url)
@@ -76,42 +82,57 @@ export default class Service {
         this.mqtt = mqtt
         this.log.write("info", `connected to MQTT broker at ${this.url}`)
 
-        /*  observe MQTT broker connection situation  */
+        /*  observe MQTT broker connection situation, reporting a failed
+            real-time connection to the user (SPEC-SP websocket-passage)  */
         mqtt.on("reconnect", () => {
             this.log.write("info", "reconnecting to MQTT broker")
         })
         mqtt.on("connect", () => {
             this.log.write("info", "reconnected to MQTT broker")
+            this.online(true)
         })
         mqtt.on("offline", () => {
             this.log.write("warning", "disconnected from MQTT broker (now offline)")
+            this.online(false)
         })
         mqtt.on("close", () => {
             this.log.write("warning", "connection to MQTT broker closed")
+            this.online(false)
         })
         mqtt.on("disconnect", () => {
             this.log.write("warning", "disconnected from MQTT broker (by broker request)")
+            this.online(false)
         })
         mqtt.on("error", (err: Error) => {
             this.log.write("error", `MQTT broker connection error: ${err.message}`)
         })
 
         /*  establish the high-level MQTT+ API layer  */
-        /*  enabling MQTT+ facility  */
         this.log.write("info", "enabling MQTT+ service")
         const prefix    = topicPrefix === "" ? "" : `${topicPrefix}/`
         const prefixRe  = topicPrefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
         const prefixReP = topicPrefix === "" ? "" : `${prefixRe}\\/`
-        const topicRe   = new RegExp(`^${prefixReP}(.+)\\/([^/]+)\\/([^/]+)$`)
-        const api = new MQTTp<API>(mqtt, {
+        const topicRe   = new RegExp(`^${prefixReP}(?:backend|frontend)\\/([^/]+)\\/([^/]+)\\/([^/]+)$`)
+
+        /*  map the contract names onto the topic scheme of the Junction
+            broker ACL: events to the clients under "frontend/<name>", service
+            calls to the server under "backend/<name>", where the name has to
+            be a single topic level, so its slashes become dots, while the
+            shared-subscription prefix MQTT+ puts in front of it stays first  */
+        const side = (protocol: string) => protocol === "event-emission" ? "frontend" : "backend"
+        const api = new MQTTp<Endpoints>(mqtt, {
             timeout: 10 * 1000,
             codec:   "json",
-            topicMake: (name, protocol, peerId) =>
-                `${prefix}${name}/${protocol}/${peerId ?? "any"}`,
+            topicMake: (name, protocol, peerId) => {
+                const m     = name.match(/^(?<share>\$share\/[^/]+\/)?(?<base>.+)$/)!
+                const share = m.groups!.share ?? ""
+                const base  = m.groups!.base.replaceAll("/", ".")
+                return `${share}${prefix}${side(protocol)}/${base}/${protocol}/${peerId ?? "any"}`
+            },
             topicMatch: (topic) => {
                 const m = topic.match(topicRe)
                 return m ? {
-                    name: m[1],
+                    name: m[1].replaceAll(".", "/"),
                     operation: m[2],
                     peerId: m[3] === "any" ? undefined : m[3]
                 } : null
@@ -125,26 +146,35 @@ export default class Service {
                 this.log.write(level, `MQTT+: ${log.msg}`)
             }
         })
+        this.online(true)
     }
 
-    /*  consume the "frontend/chat" event  */
-    async chatSetup (callback: (message: string) => void): Promise<void> {
+    /*  internal helper: ensure the API layer is available  */
+    private require (): MQTTp<Endpoints> {
         if (this.api === null)
             throw new Error("not connected to MQTT broker")
-        await this.api.event("frontend/chat", (message: string) => {
-            this.log.write("debug", `receiver: frontend/chat event: ${message}`)
-            callback(message)
-        })
+        return this.api
     }
 
-    /*  consume the "backend/hello" service  */
-    async hello (name: string): Promise<string> {
-        if (this.api === null)
-            throw new Error("not connected to MQTT broker")
-        this.log.write("info", `caller: backend/hello call: ${name}`)
-        const reply = this.api.call("backend/hello", name)
-        this.log.write("info", `caller: backend/hello replay: ${reply}`)
-        return reply
+    /*  call a service of the server  */
+    async call<K extends keyof API.Services> (name: K, ...params: Parameters<API.Services[K]>): Promise<ReturnType<API.Services[K]>> {
+        this.log.write("debug", `call: ${name}`)
+        return this.require().call({ name: name as never, params: params as never }) as Promise<ReturnType<API.Services[K]>>
+    }
+
+    /*  subscribe to the public changes of an event  */
+    async onPublic (eventId: string, callback: (change: API.PublicChange) => void): Promise<Subscription> {
+        return this.require().event(`event/${eventId}/public`, (change: API.PublicChange) => { callback(change) })
+    }
+
+    /*  subscribe to the operator notices of an event  */
+    async onOperator (eventId: string, callback: (notice: API.Notice) => void): Promise<Subscription> {
+        return this.require().event(`event/${eventId}/operator`, (notice: API.Notice) => { callback(notice) })
+    }
+
+    /*  subscribe to the notices of a session  */
+    async onSession (eventId: string, sessionId: string, callback: (notice: API.Notice) => void): Promise<Subscription> {
+        return this.require().event(`event/${eventId}/session/${sessionId}`, (notice: API.Notice) => { callback(notice) })
     }
 
     /*  gracefully tear down the API layer and close the broker connection  */
@@ -161,3 +191,4 @@ export default class Service {
         }
     }
 }
+

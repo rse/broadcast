@@ -24,13 +24,38 @@ export const ConfigSchema = v.strictObject({
     mqttUrl:       v.pipe(v.string(), v.minLength(1)),
     dbUrl:         v.pipe(v.string(), v.minLength(1)),
     directory:     v.pipe(v.string(), v.minLength(1)),
+
+    /*  the caching lifetime (in seconds) of the static client content in the
+        serving Junction frontend and the browsers, short in development,
+        so a rebuilt client shows up on reload  */
+    directoryTtl:  v.pipe(
+        v.union([ v.number(), v.pipe(v.string(), v.transform(Number)) ]),
+        v.number(), v.integer(), v.minValue(1)
+    ),
     logLevel:      v.picklist([ "error", "warning", "info", "debug" ]),
     workers:       v.pipe(
         /*  coerce a string-valued source (an env or YAML "4") to a number,
             then require a positive integer worker count  */
         v.union([ v.number(), v.pipe(v.string(), v.transform(Number)) ]),
         v.number(), v.integer(), v.minValue(1)
-    )
+    ),
+
+    /*  the optional external services: the GraphQL mail-sending API of the
+        email gateway (SPEC-CV email) and the Ollama LLM of the translation
+        (SPEC-CV llm), where an empty URL disables the respective service  */
+    mailUrl:       v.string(),
+    mailToken:     v.string(),
+    mailMutation:  v.string(),
+    llmUrl:        v.string(),
+    llmModel:      v.string(),
+
+    /*  the streaming providers (SPEC-OV config-provisioning) by their id,
+        each with its display name and the template of its playable URL,
+        whose "{key}" placeholders name the parameters of its resources  */
+    providers:     v.record(v.string(), v.strictObject({
+        name:      v.pipe(v.string(), v.minLength(1)),
+        url:       v.pipe(v.string(), v.regex(/^https?:\/\//))
+    }))
 })
 
 /*  the resulting, validated configuration type (inferred from the schema)  */
@@ -52,11 +77,18 @@ export type ConfigCliOverrides = {
 /*  the base-layer defaults (lowest precedence), supplying every value the
     server needs to start without any external configuration at all  */
 const defaults: Record<string, unknown> = {
-    mqttUrl:   "wss://example:example@127.0.0.1:1883/pr/api/server/?topic=broadcast",
-    dbUrl:     "postgres://127.0.0.1:5432/broadcast",
-    directory: path.resolve(import.meta.dirname, "../../client/dst"),
-    logLevel:  "info",
-    workers:   1
+    mqttUrl:      "wss://example:example@127.0.0.1:1883/pr/api/server/?topic=broadcast",
+    dbUrl:        "postgres://127.0.0.1:5432/broadcast",
+    directory:    path.resolve(import.meta.dirname, "../../client/dst"),
+    directoryTtl: 3600,
+    logLevel:     "info",
+    workers:      1,
+    mailUrl:      "",
+    mailToken:    "",
+    mailMutation: "",
+    llmUrl:       "",
+    llmModel:     "",
+    providers:    {}
 }
 
 /*  redact the credentials (userinfo) of a URL so it can be safely logged  */
@@ -173,7 +205,12 @@ export const loadConfig = (cli: ConfigCliOverrides): Config => {
         schema, turning any structural or value violation into a fatal,
         human-readable startup error  */
     try {
-        return v.parse(ConfigSchema, merged)
+        const config = v.parse(ConfigSchema, merged)
+        if (config.mailUrl !== "" && config.mailMutation === "")
+            throw new Error("invalid configuration: mailMutation: required once mailUrl is set")
+        if (config.llmUrl !== "" && config.llmModel === "")
+            throw new Error("invalid configuration: llmModel: required once llmUrl is set")
+        return config
     }
     catch (err: unknown) {
         if (err instanceof v.ValiError) {
@@ -197,5 +234,8 @@ export const redactConfig = (config: Config): Record<string, unknown> => ({
     ...config,
     adminPassword: "***",
     mqttUrl:       redactUrl(config.mqttUrl),
-    dbUrl:         redactUrl(config.dbUrl)
+    dbUrl:         redactUrl(config.dbUrl),
+    mailUrl:       redactUrl(config.mailUrl),
+    mailToken:     config.mailToken === "" ? "" : "***",
+    llmUrl:        redactUrl(config.llmUrl)
 })

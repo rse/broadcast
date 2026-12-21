@@ -14,16 +14,22 @@ import               "typopro-web/web/TypoPRO-SourceSansPro/TypoPRO-SourceSansPr
 import               "typopro-web/web/TypoPRO-SourceSansPro/TypoPRO-SourceSansPro-BoldIt.css"
 import               "@fortawesome/fontawesome-free/js/all.min.js"
 import               "@fortawesome/fontawesome-free/css/all.min.css"
+import VueTippy from "vue-tippy"
+import               "tippy.js/dist/tippy.css"
 
 /*  internal dependencies  */
 import App      from "./app.vue"
+import { i18n } from "./app-i18n.js"
+import { init } from "./app-store.js"
 import               "./app.css"
-import               "./app.styl"
 
 document.addEventListener("DOMContentLoaded", (ev: Event) => {
     (async () => {
         const app = Vue.createApp(App)
+        app.use(i18n)
+        app.use(VueTippy, { directive: "tippy", defaultProps: { placement: "top", delay: [ 300, 0 ] } })
         app.mount("#app")
+        await init()
     })().catch((err) => {
         console.error(`app: ERROR: top-level: ${err}`)
     })

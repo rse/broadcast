@@ -51,6 +51,19 @@ export class ResourceProviderParamDAO {
         return this.core.readable(session, "ResourceProviderParam", rows)
     }
 
+    /*  read a provider parameter of a resource by its key  */
+    async read (session: Session, param: Pick<ResourceProviderParam, "resourceId" | "providerId" | "key">): Promise<ResourceProviderParam | undefined> {
+        const db  = this.core.require()
+
+        /*  load the row, if it exists  */
+        const row = await db.query.resourceProviderParams.findFirst({ where: this.paramKey(param) })
+
+        /*  authorize the read on the stored row  */
+        if (row !== undefined)
+            await this.core.authorize(session, "read", "ResourceProviderParam", row)
+        return row
+    }
+
     /*  update the changed value of a provider parameter of a resource  */
     async update (session: Session, param: ResourceProviderParam): Promise<ResourceProviderParam> {
         const db      = this.core.require()

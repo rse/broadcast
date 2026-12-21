@@ -5,9 +5,10 @@
 */
 
 /*  Authorization model derived faithfully from the SPEC authorization model
-    (SPEC-AM): one permission per SPEC-AM PERMISSION object, granting a role of
-    the SPEC-UP User Personas a set of operations (the generic CRUD ones or the
-    SPEC-SM state transitions) on one SPEC-DM entity, confined to the lifecycle
+    (SPEC-AM): one permission per SPEC-AM PERMISSION object and entity,
+    granting a role of the SPEC-UP User Personas a set of operations (the
+    generic CRUD ones or the SPEC-SM state transitions) on one SPEC-DM
+    entity, confined to the lifecycle
     states of the entity and to a further condition. The model is closed: an
     operation not granted by any permission is denied. As an event role
     (SPEC-DM Role) is held by a user within one event only, the "belongs to
@@ -19,7 +20,7 @@
 import { and, count, eq, gt, sql } from "drizzle-orm"
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js"
 import * as schema                 from "./app-db-ddl.js"
-import type { User, Message, MessageType, Entity, Row, Draft } from "./app-db-types.js"
+import type { User, Event, Message, MessageType, Entity, Row, Draft } from "./app-db-types.js"
 
 /*  the roles of the SPEC-UP User Personas a session acts in  */
 export type Role = "attendee" | "moderator" | "presenter" | "manager" | "administrator"
@@ -27,10 +28,12 @@ export type Role = "attendee" | "moderator" | "presenter" | "manager" | "adminis
 /*  the session of a caller: the role it acts in and the user it acts as,
     where the user binds the session to one event (a SPEC-DM User exists per
     event only, except the administrator user, which exists outside any event
-    and hence carries no event) and is null for an anonymous attendee  */
+    and hence carries no event) and is null for an anonymous visitor, which
+    the event it watches binds instead (SPEC-DR anonymous-viewing)  */
 export type Session = {
-    role: Role
-    user: User | null
+    role:     Role
+    user:     User | null
+    eventId?: string
 }
 
 /*  the operations: the generic CRUD ones plus the SPEC-SM state transitions
@@ -86,9 +89,21 @@ const confinedTo = (changes: object, ...attributes: string[]): boolean => {
     return keys.length > 0 && keys.every((key) => attributes.includes(key))
 }
 
+/*  the access email pattern of an event as a regular expression matching
+    the entire email case-insensitively, or null for the empty pattern,
+    which matches no email (SPEC-DM Event.accessEmailPattern)  */
+export const emailPattern = (pattern: string): RegExp | null =>
+    pattern === "" ? null : new RegExp(`^(?:${pattern})$`, "i")
+
 /*  whether an email matches the access email pattern of an event  */
 const matches = (pattern: string | undefined, email: string | undefined): boolean =>
-    pattern !== undefined && pattern !== "" && email !== undefined && new RegExp(pattern).test(email)
+    pattern !== undefined && email !== undefined && emailPattern(pattern)?.test(email) === true
+
+/*  whether an event admits an email beyond its access list, by its access
+    email pattern (SPEC-DR access-grant case 2), as its anonymous access
+    admits watching without any login only (SPEC-DR anonymous-viewing)  */
+export const admits = (event: Partial<Pick<Event, "accessEmailPattern">>, email: string | undefined): boolean =>
+    matches(event.accessEmailPattern, email)
 
 /*  the event an object of an entity belongs to  */
 const eventRow = (db: DB, eventId: string) =>
@@ -182,8 +197,15 @@ const permissions: AnyPermission[] = [
         states:     [ "published", "running" ],
         condition:  ({ session, obj }) =>
             session.user?.eventId === obj.eventId
-            || matches(obj.accessEmailPattern, session.user?.email)
-            || obj.allowAccessAnonymous === true
+            || admits(obj, session.user?.email)
+    },
+    {
+        id:         "attendee-watch-anonymously",
+        role:       "attendee",
+        entity:     "Event",
+        operations: [ "read" ],
+        states:     [ "published", "running" ],
+        condition:  ({ session, obj }) => session.user === null && obj.allowAccessAnonymous === true
     },
     {
         id:         "attendee-prove-email",
@@ -209,7 +231,10 @@ const permissions: AnyPermission[] = [
                 type === "Question" ? event.questionsEnabled : event.supportEnabled
             const throttle = type === "Chat" ? event.chatThrottling :
                 type === "Question" ? event.questionsThrottling : null
-            return enabled
+
+            /*  a chat reply additionally needs the replies of the event enabled (SPEC-DM chatReply)  */
+            const reply    = type !== "Chat" || obj.replyToId === null || obj.replyToId === undefined || event.chatReply
+            return enabled && reply
                 && (throttle === null || await recentMessages(db, session.user.userId, type) < throttle)
         }
     },
@@ -234,7 +259,7 @@ const permissions: AnyPermission[] = [
         role:       "attendee",
         entity:     "Message",
         operations: [ "read" ],
-        states:     [ "pending" ],
+        states:     [ "pending", "rejected" ],
         condition:  ({ session, obj }) => obj.senderId === session.user?.userId
     },
     {
@@ -279,6 +304,11 @@ const permissions: AnyPermission[] = [
         condition:  ({ changes }) =>
             confinedTo(changes, "presenterAlert", "presenterAlertState", "activeAgendaPointId")
     },
+    { id: "moderator-follow-agenda", role: "moderator", entity: "AgendaPoint", operations: [ "read" ] },
+
+    /*  watching the stream needs the resources of the channels besides the channels  */
+    { id: "moderator-watch-channel", role: "moderator", entity: "Channel",  operations: [ "read" ] },
+    { id: "moderator-watch-channel", role: "moderator", entity: "Resource", operations: [ "read" ] },
     { id: "moderator-read-messages", role: "moderator", entity: "Message", operations: [ "read" ] },
     { id: "moderator-decide",        role: "moderator", entity: "Message", operations: [ "accept", "reject" ] },
     {
@@ -292,6 +322,15 @@ const permissions: AnyPermission[] = [
             && (operation !== "update" || confinedTo(changes, "presenterAnnotation", "predecessorId", "questionTags"))
     },
     { id: "moderator-process", role: "moderator", entity: "Message", operations: [ "answer", "suspend" ] },
+    {
+        id:         "moderator-move-support",
+        role:       "moderator",
+        entity:     "Message",
+        operations: [ "update" ],
+        states:     [ "pending", "accepted" ],
+        condition:  ({ obj, changes }) =>
+            obj.type === "Chat" && confinedTo(changes, "type") && changes.type === "Support"
+    },
     {
         id:         "moderator-author",
         role:       "moderator",
@@ -312,6 +351,12 @@ const permissions: AnyPermission[] = [
         operations: [ "read" ],
         states:     [ "planning", "published", "running" ]
     },
+    { id: "presenter-follow-agenda", role: "presenter", entity: "AgendaPoint", operations: [ "read" ] },
+
+    /*  watching the stream needs the resources of the channels besides the channels  */
+    { id: "presenter-watch-channel", role: "presenter", entity: "Channel",     operations: [ "read" ] },
+    { id: "presenter-watch-channel", role: "presenter", entity: "Resource",    operations: [ "read" ] },
+    { id: "presenter-read-tags",     role: "presenter", entity: "QuestionTag", operations: [ "read" ] },
     {
         id:         "presenter-confirm-alert",
         role:       "presenter",
@@ -333,7 +378,7 @@ const permissions: AnyPermission[] = [
     /*  ROLE: Manager  */
     { id: "manager-configure-event", role: "manager", entity: "Event", operations: [ "read", "update" ] },
     { id: "manager-run-event",       role: "manager", entity: "Event", operations: [ "publish", "start", "start-unpublished", "finish" ] },
-    { id: "manager-delete-event",    role: "manager", entity: "Event", operations: [ "delete" ] },
+    { id: "manager-delete-event",    role: "manager", entity: "Event", operations: [ "delete" ], states: [ "planning", "finished" ] },
     { id: "manager-channels",        role: "manager", entity: "Channel", operations: [ "create", "read", "update", "delete" ] },
     {
         id:         "manager-resources",
@@ -362,7 +407,14 @@ const permissions: AnyPermission[] = [
         holding every operation on every entity of every event, except the
         granting of the Administrator role itself, which the configuration
         alone grants and revokes)  */
-    { id: "administrator-events",             role: "administrator", entity: "Event",                 operations: [ "create", "read", "update", "delete", "publish", "start", "start-unpublished", "finish" ] },
+    {
+        id:         "administrator-events",
+        role:       "administrator",
+        entity:     "Event",
+        operations: [ "create", "read", "update", "delete", "publish", "start", "start-unpublished", "finish" ],
+        condition:  ({ operation, obj }) =>
+            operation !== "delete" || obj.state === "planning" || obj.state === "finished"
+    },
     { id: "administrator-agenda",             role: "administrator", entity: "AgendaPoint",           operations: [ "create", "read", "update", "delete" ] },
     { id: "administrator-channels",           role: "administrator", entity: "Channel",               operations: [ "create", "read", "update", "delete" ] },
     { id: "administrator-resources",          role: "administrator", entity: "Resource",              operations: [ "create", "read", "update", "delete" ] },
@@ -389,11 +441,12 @@ const permissions: AnyPermission[] = [
 
 /*  decide whether a session may perform an operation on an object of an
     entity, throwing an AuthorizationError otherwise: the object has to lie
-    within the event of an event role (the administrator needs no access
-    list entry and reaches every event, SPEC-DR administrator-access), and
-    the first permission of the role on the entity which grants the operation
-    in the lifecycle state of the object and satisfies its condition wins,
-    else the closed model denies  */
+    within the event of an event role or of an anonymous visitor, before and
+    after the changes of an update (the administrator needs no access list
+    entry and reaches every event, SPEC-DR administrator-access), and the
+    first permission of the role on the entity which grants the operation in
+    the lifecycle state of the object and satisfies its condition wins, else
+    the closed model denies  */
 export const authorize = async (
     db:        DB,
     session:   Session,
@@ -402,8 +455,12 @@ export const authorize = async (
     obj:       unknown,
     changes:   object = {}
 ): Promise<void> => {
+    const scope = session.user === null ? session.eventId : session.user.eventId
     if (session.role !== "administrator"
-        && (session.user === null || await eventOf[entity](db, obj as Ref) !== session.user.eventId))
+        && (scope === undefined || scope === null
+            || await eventOf[entity](db, obj as Ref) !== scope
+            || (Object.keys(changes).length > 0
+                && await eventOf[entity](db, { ...(obj as Ref), ...(changes as Ref) }) !== scope)))
         throw new AuthorizationError(session, operation, entity)
     const state = (obj as { state?: string }).state ?? "" // FIXME
     const ctx   = { db, session, operation, obj, changes } as Context<Entity>

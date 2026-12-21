@@ -21,11 +21,16 @@
 
 import {
     pgTable, pgEnum, uuid, text, boolean, integer, doublePrecision,
-    timestamp, primaryKey, index, uniqueIndex
+    timestamp, primaryKey, index, uniqueIndex, check, type AnyPgColumn
 } from "drizzle-orm/pg-core"
 import { relations, sql } from "drizzle-orm"
 
 /*  ==== ENUMERATIONS (SPEC-DM "enum(...)" attributes) ====================  */
+
+export const languageEnum = pgEnum("Language", [
+    "de",
+    "en"
+])
 
 export const eventStateEnum = pgEnum("EventState", [
     "planning",
@@ -70,7 +75,6 @@ export const messageStateEnum = pgEnum("MessageState", [
 
 export const messageEditedEnum = pgEnum("MessageEdited", [
     "none",
-    "insignificant",
     "significant",
     "deleted"
 ])
@@ -89,7 +93,7 @@ export const events = pgTable("Event", {
     version:                     integer("version").notNull().default(0),
     title:                       text("title").notNull(),
     description:                 text("description").notNull().default(""),
-    language:                    text("language").notNull().default("en"),
+    language:                    languageEnum("language").notNull().default("en"),
     begin:                       timestamp("begin", { withTimezone: true }).notNull(),
     end:                         timestamp("end",   { withTimezone: true }).notNull(),
     state:                       eventStateEnum("state").notNull().default("planning"),
@@ -109,7 +113,7 @@ export const events = pgTable("Event", {
     chatAllowAnonymous:          boolean("chatAllowAnonymous").notNull().default(false),
     chatName:                    nameDisplayEnum("chatName").notNull().default("full"),
     chatReply:                   boolean("chatReply").notNull().default(false),
-    chatThrottling:              integer("chatThrottling").notNull().default(1),
+    chatThrottling:              integer("chatThrottling").notNull().default(10),
     chatModerator:               boolean("chatModerator").notNull().default(false),
 
     /*  support configuration  */
@@ -129,12 +133,15 @@ export const events = pgTable("Event", {
     questionsEnabled:            boolean("questionsEnabled").notNull().default(false),
     questionsAllowAnonymous:     boolean("questionsAllowAnonymous").notNull().default(false),
     questionsName:               nameDisplayEnum("questionsName").notNull().default("full"),
-    questionsThrottling:         integer("questionsThrottling").notNull().default(1),
+    questionsThrottling:         integer("questionsThrottling").notNull().default(10),
     questionsPrivate:            boolean("questionsPrivate").notNull().default(false),
     questionsModerator:          boolean("questionsModerator").notNull().default(false),
 
     /*  authorization tokens  */
     expireAuthTokenOnFirstUse:   boolean("expireAuthTokenOnFirstUse").notNull().default(true),
+
+    /*  the validity of a login challenge token (SPEC-DM "duration"), in minutes  */
+    authTokenValidity:           integer("authTokenValidity").notNull().default(5),
 
     /*  sentiment analysis  */
     sentimentSenderAnalysis:     boolean("sentimentSenderAnalysis").notNull().default(false),
@@ -143,10 +150,16 @@ export const events = pgTable("Event", {
     sentimentModeratorAutoAccept: boolean("sentimentModeratorAutoAccept").notNull().default(false),
     sentimentModeratorAutoReject: boolean("sentimentModeratorAutoReject").notNull().default(false),
 
-    /*  the currently active agenda point (0..1); the FK constraint itself is
-        declared on "AgendaPoint" to avoid a circular table dependency  */
+    /*  the currently active agenda point (0..1), unset once it is deleted,
+        whose explicit column type breaks the circular type inference of
+        the two tables referencing each other  */
     activeAgendaPointId:         uuid("activeAgendaPointId")
-})
+        .references((): AnyPgColumn => agendaPoints.agendaPointId, { onDelete: "set null" })
+}, (t) => [
+    check("Event_end_check",                 sql`${t.end} >= ${t.begin}`),
+    check("Event_chatThrottling_check",      sql`${t.chatThrottling} >= 1`),
+    check("Event_questionsThrottling_check", sql`${t.questionsThrottling} >= 1`)
+])
 
 /*  ==== ENTITY: AgendaPoint (SPEC-DM-agendapoint) ========================  */
 
@@ -158,7 +171,8 @@ export const agendaPoints = pgTable("AgendaPoint", {
     text:                        text("text").notNull(),
     orderPosition:               integer("orderPosition").notNull()
 }, (t) => [
-    index("AgendaPoint_eventId_idx").on(t.eventId)
+    index("AgendaPoint_eventId_idx").on(t.eventId),
+    uniqueIndex("AgendaPoint_eventId_orderPosition_idx").on(t.eventId, t.orderPosition)
 ])
 
 /*  ==== ENTITY: Channel (SPEC-DM-channel) ================================  */
@@ -169,7 +183,6 @@ export const channels = pgTable("Channel", {
     eventId:                     uuid("eventId").notNull()
         .references(() => events.eventId, { onDelete: "cascade" }),
     name:                        text("name").notNull(),
-    active:                      boolean("active").notNull().default(false),
     default:                     boolean("default").notNull().default(false)
 }, (t) => [
     index("Channel_eventId_idx").on(t.eventId)
@@ -216,7 +229,8 @@ export const users = pgTable("User", {
     firstname:                   text("firstname").notNull().default(""),
     lastname:                    text("lastname").notNull().default("")
 }, (t) => [
-    index("User_eventId_idx").on(t.eventId)
+    index("User_eventId_idx").on(t.eventId),
+    uniqueIndex("User_eventId_email_idx").on(t.eventId, t.email)
 ])
 
 /*  ==== ENTITY: Role (SPEC-DM-role) ======================================  */
@@ -332,7 +346,7 @@ export const messageLiker = pgTable("Message_liker", {
 export const authorizationTokens = pgTable("AuthorizationToken", {
     token:                       text("token").primaryKey(),
     version:                     integer("version").notNull().default(0),
-    validUntil:                  timestamp("validUntil", { withTimezone: true }).default(sql`now() + interval '1 day'`),
+    validUntil:                  timestamp("validUntil", { withTimezone: true }),
     state:                       tokenStateEnum("state").notNull().default("issued"),
     userId:                      uuid("userId").notNull()
         .references(() => users.userId, { onDelete: "cascade" }),
@@ -389,9 +403,10 @@ export const channelStatistics = pgTable("ChannelStatistic", {
 ])
 
 /*  ==== ENTITY: UserStatistic (SPEC-DM-userstatistic) ====================  */
-/*  owned by its event and linked to its user until the event finishes, where
-    the anonymization unlinks it (SPEC-SM userstatistic) and it is retained
-    unlinked (SPEC-DM retention of the personal attributes).  */
+/*  owned by its event, one per viewer, and linked to its user until the
+    event finishes, where the anonymization unlinks it (SPEC-SM
+    userstatistic) and it is retained unlinked (SPEC-DM retention of the
+    personal attributes); an anonymous visitor has no user from the start.  */
 
 export const userStatistics = pgTable("UserStatistic", {
     userStatisticId:             uuid("userStatisticId").primaryKey().defaultRandom(),
@@ -400,15 +415,18 @@ export const userStatistics = pgTable("UserStatistic", {
         .references(() => events.eventId, { onDelete: "cascade" }),
     userId:                      uuid("userId")
         .references(() => users.userId, { onDelete: "set null" }),
+    channelId:                   uuid("channelId")
+        .references(() => channels.channelId, { onDelete: "set null" }),
     timestamp:                   timestamp("timestamp", { withTimezone: true }).notNull().defaultNow(),
-    country:                     text("country"),
     browserType:                 text("browserType"),
     deviceType:                  text("deviceType"),
     viewportWidth:               integer("viewportWidth"),
     viewportHeight:              integer("viewportHeight")
 }, (t) => [
     index("UserStatistic_eventId_idx").on(t.eventId),
-    index("UserStatistic_userId_idx").on(t.userId)
+    index("UserStatistic_userId_idx").on(t.userId),
+    index("UserStatistic_channelId_idx").on(t.channelId),
+    uniqueIndex("UserStatistic_eventId_userId_idx").on(t.eventId, t.userId)
 ])
 
 /*  ==== RELATIONS (declared in both directions for navigability) =========  */
@@ -446,7 +464,8 @@ export const channelsRelations = relations(channels, ({ one, many }) => ({
         references:              [ events.eventId ]
     }),
     resources:                   many(resources),
-    statistics:                  many(channelStatistics)
+    statistics:                  many(channelStatistics),
+    userStatistics:              many(userStatistics)
 }))
 
 export const resourcesRelations = relations(resources, ({ one, many }) => ({
@@ -603,6 +622,10 @@ export const userStatisticsRelations = relations(userStatistics, ({ one }) => ({
     user:                        one(users, {
         fields:                  [ userStatistics.userId ],
         references:              [ users.userId ]
+    }),
+    channel:                     one(channels, {
+        fields:                  [ userStatistics.channelId ],
+        references:              [ channels.channelId ]
     })
 }))
 

@@ -6,9 +6,15 @@
 
 import cluster                        from "node:cluster"
 import { Command, CommanderError, Option } from "commander"
+import { API }                        from "broadcast-common"
 import Log                            from "./app-log.js"
 import Service                        from "./app-service.js"
 import DB                             from "./app-db-dao.js"
+import Mail                           from "./app-mail.js"
+import Translate                      from "./app-translate.js"
+import Auth                           from "./app-auth.js"
+import Stats                          from "./app-stats.js"
+import Api                            from "./app-api.js"
 import { loadConfig, redactConfig, type Config, type ConfigCliOverrides } from "./app-config.js"
 import pkg                            from "../package.json" with { type: "json" }
 
@@ -28,6 +34,11 @@ export type GlobalOpts = {
 /*  the backoff delay (in milliseconds) before respawning a worker that
     died unexpectedly, to avoid a tight crash-loop hammering the broker/DB  */
 const respawnDelay = 1000
+
+/*  the environment variable marking the one worker which watches the static
+    content directory, deliberately outside the BROADCAST_* configuration
+    variables, as it is internal to the process model  */
+const watchEnv = "WORKER_WATCH_STATIC"
 
 /*  globally initialize the logger (bootstrapped at the "info" level, then
     re-adjusted to the resolved configuration's log level below)  */
@@ -108,22 +119,43 @@ const primary = async (config: Config): Promise<void> => {
         running against a mismatching schema would corrupt data)  */
     await DB.migrate(log, config.dbUrl)
 
+    /*  bootstrap the administrator from the configuration before any worker
+        exists, as every worker operates under its session (SPEC-DR
+        administrator-bootstrap), where the administrator user name is the
+        email address of its login challenge (SPEC-DR administrator-access)  */
+    const db = new DB(log, config.dbUrl)
+    await db.connect()
+    try {
+        await db.bootstrap(API.normalizeEmail(config.adminUsername))
+    }
+    finally {
+        await db.disconnect()
+    }
+
     log.write("info", `pre-forking ${config.workers} worker process(es)`)
 
     /*  track whether we are shutting down, so a worker exit during shutdown
         is not mistaken for an unexpected death that needs respawning  */
     let shuttingDown = false
 
-    /*  fork a single worker process  */
-    const fork = () => cluster.fork()
+    /*  fork a single worker process, where exactly one worker watches the
+        static content directory, so a change is reported to the serving
+        Junction frontend once instead of once per worker  */
+    let watcher: ReturnType<typeof cluster.fork> | null = null
+    const fork = (watching: boolean) => {
+        const w = cluster.fork(watching ? { [watchEnv]: "1" } : {})
+        if (watching)
+            watcher = w
+    }
 
-    /*  respawn an unexpectedly dead worker after a short backoff delay  */
-    const respawn = () => {
+    /*  respawn an unexpectedly dead worker after a short backoff delay,
+        keeping the watching of the static content directory  */
+    const respawn = (watching: boolean) => {
         if (shuttingDown)
             return
         setTimeout(() => {
             if (!shuttingDown)
-                fork()
+                fork(watching)
         }, respawnDelay).unref()
     }
 
@@ -134,13 +166,13 @@ const primary = async (config: Config): Promise<void> => {
             log.write("info", `worker process ${w.process.pid} exited (${how})`)
         else {
             log.write("warning", `worker process ${w.process.pid} died unexpectedly (${how}), respawning`)
-            respawn()
+            respawn(w === watcher)
         }
     })
 
     /*  pre-fork the configured number of workers  */
     for (let i = 0; i < config.workers; i++)
-        fork()
+        fork(i === 0)
 
     /*  gracefully handle termination by forwarding it to all workers and
         exiting once the last worker is gone  */
@@ -175,13 +207,28 @@ const worker = async (config: Config): Promise<void> => {
     const db = new DB(log, config.dbUrl)
     await db.connect()
 
+    /*  establish the authentication module with its email gateway  */
+    const mail = new Mail(log, config.mailUrl, config.mailToken, config.mailMutation)
+    const auth = new Auth(log, db, mail, config.adminUsername, config.adminPassword)
+    await auth.connect()
+
     /*  establish the messaging/service layer  */
-    const service = new Service(log, config.mqttUrl, config.directory)
+    const service = new Service(log, config.mqttUrl, config.directory, config.directoryTtl, process.env[watchEnv] === "1")
     await service.connect()
+
+    /*  provide the business services on the messaging layer  */
+    const translate = new Translate(log, config.llmUrl, config.llmModel)
+    const api = new Api(log, db, auth, translate, config.providers, service.endpoints())
+    await api.provide()
+
+    /*  start the statistics scheduler  */
+    const stats = new Stats(log, db, auth, (eventId) => { api.statistics(eventId) })
+    stats.start()
 
     /*  gracefully handle termination  */
     const shutdown = async () => {
         log.write("info", "shutting down")
+        stats.stop()
         await service.disconnect()
         await db.disconnect()
         log.write("info", "graceful process termination")

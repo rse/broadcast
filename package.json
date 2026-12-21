@@ -32,10 +32,8 @@
         "neostandard": {
             "@stylistic/eslint-plugin":     "5.10.0"
         },
-        "stylelint-stylus":                 { "stylelint":  ">=17.0.0" },
         "mqtt":                             "5.18.0",
         "mqtt-plus":                        "1.4.28",
-        "stylus":                           "0.64.0",
         "shx":                              "0.4.0",
         "glob":                             "13.0.6",
         "@esbuild-kit/esm-loader":          "npm:tsx@4.23.16"

@@ -15,9 +15,9 @@ persistence.
 
 - `doc/spec/`: Specification documents (SPEC-*) — solution vision, personas, customer journey, functional/non-functional requirements, business rules, data and state models, glossary, use/test cases, and UI/dialog/visual design.
 - `doc/arch/`: Architecture documents (ARCH-*) — context, functionality, information, concurrency, development, deployment, and operations views, plus quality perspectives, decision records, and the technology stack.
-- `src/client/src`: Browser front-end — Vue single-page application (`app.vue`) with its styling, logging, and client-side service layer.
-- `src/common/src`: Shared TypeScript layer used by both client and server — common types, MQTT topic conventions, and re-exports.
-- `src/server/src`: Node.js back-end — CLI entry point (`app.ts`), service layer, configuration loading, logging, and the PostgreSQL/Drizzle data-access layer (DAO/DDL).
+- `src/client/src`: Browser front-end — Vue single-page application shell (`app.vue`) with its styling, logging, messaging layer (`app-service.ts`), reactive state and actions (`app-store.ts`), internationalization (`app-i18n.ts`), client NLP (`app-nlp.ts`), Excel exchange (`app-excel.ts`), and the screens of the views: login, administrator overview, attendee, moderation boards, presenter, and manager configuration (`app-*.vue`).
+- `src/common/src`: Shared TypeScript layer used by both client and server — the client/server contract (`api.ts`: wire types, services, per-event topics, exported as `API`).
+- `src/server/src`: Node.js back-end — CLI entry point (`app.ts`), configuration loading, logging, messaging layer (`app-service.ts`), business services (`app-api.ts`), authentication (`app-auth.ts`), statistics scheduler (`app-stats.ts`), translation (`app-translate.ts`), sentiment analysis (`app-sentiment.ts`), mail gateway (`app-mail.ts`), and the PostgreSQL/Drizzle data-access layer (DAO/DDL).
 
 ## Tool Build System
 

@@ -12,17 +12,17 @@ import type DB                   from "./app-db-dao.js"
 
 /*  the Data Access Object (DAO) of the SPEC-DM entity Channel
     (SPEC-DM-channel): a logical content stream of an event, of which one is
-    active at a time. It is one of the DAO modules of the persistence layer
-    "app-db-dao.ts", whose core provides the connection, the authorization,
-    and the shared helpers.  */
+    the default every viewer enters the event with. It is one of the DAO
+    modules of the persistence layer "app-db-dao.ts", whose core provides the
+    connection, the authorization, and the shared helpers.  */
 export class ChannelDAO {
     constructor (
         protected core: DB
     ) {}
 
-    /*  create a new channel, deactivating the other channels of the event if
-        it is active (SPEC-DR single-channel), or activating it if the event
-        has no active channel yet (SPEC-DR initial-channel)  */
+    /*  create a new channel, unmarking the default of the other channels of
+        the event if it is the default (SPEC-DR single-default), or marking it
+        if the event has no default channel yet (SPEC-DR initial-default)  */
     async create (session: Session, draft: Draft<Channel>): Promise<Channel> {
         const db = this.core.require()
 
@@ -31,19 +31,19 @@ export class ChannelDAO {
 
         /*  bundle multiple operations into a single transaction  */
         return db.transaction(async (tx) => {
-            /*  deactivate the sibling rows first, as only one may be active  */
-            if (draft.active === true)
+            /*  unmark the default sibling rows first, as only one may be the default  */
+            if (draft.default === true)
                 await tx.update(schema.channels)
-                    .set({ active: false, version: this.core.bump(schema.channels.version) })
-                    .where(eq(schema.channels.eventId, draft.eventId))
+                    .set({ default: false, version: this.core.bump(schema.channels.version) })
+                    .where(and(eq(schema.channels.eventId, draft.eventId), eq(schema.channels.default, true)))
 
-            /*  derive the activation, as one has to be active once one exists  */
-            const active = draft.active === true || (await tx.query.channels.findFirst({
-                where: and(eq(schema.channels.eventId, draft.eventId), eq(schema.channels.active, true))
+            /*  derive the default, as one has to be the default once one exists  */
+            const isDefault = draft.default === true || (await tx.query.channels.findFirst({
+                where: and(eq(schema.channels.eventId, draft.eventId), eq(schema.channels.default, true))
             })) === undefined
 
             /*  store the draft  */
-            const [ row ] = await tx.insert(schema.channels).values({ ...draft, active }).returning()
+            const [ row ] = await tx.insert(schema.channels).values({ ...draft, default: isDefault }).returning()
             return row
         })
     }
@@ -69,9 +69,22 @@ export class ChannelDAO {
         return channels
     }
 
-    /*  update the changed attributes of a channel, deactivating the other
-        channels of the event if it becomes active, but rejecting its direct
-        deactivation (SPEC-DR single-channel)  */
+    /*  read a channel  */
+    async read (session: Session, channelId: string): Promise<Channel | undefined> {
+        const db  = this.core.require()
+
+        /*  load the row, if it exists  */
+        const row = await db.query.channels.findFirst({ where: eq(schema.channels.channelId, channelId) })
+
+        /*  authorize the read on the stored row  */
+        if (row !== undefined)
+            await this.core.authorize(session, "read", "Channel", row)
+        return row
+    }
+
+    /*  update the changed attributes of a channel, unmarking the other
+        channels of the event if it becomes the default, but rejecting its
+        direct unmarking (SPEC-DR single-default)  */
     async update (session: Session, channel: Channel): Promise<Channel> {
         const db      = this.core.require()
         const id      = channel.channelId
@@ -84,20 +97,23 @@ export class ChannelDAO {
         if (Object.keys(changes).length === 0)
             return row
 
-        /*  reject the direct deactivation, as one has to stay active  */
-        if (changes.active === false)
-            throw new Error(`Channel "${id}" is active and can be deactivated only by activating another channel`)
+        /*  reject the direct unmarking, as one has to stay the default  */
+        if (changes.default === false)
+            throw new Error(`Channel "${id}" is the default and can be unmarked only by marking another channel`)
 
         /*  authorize the update on the stored row for the changed attributes  */
         await this.core.authorize(session, "update", "Channel", row, changes)
 
         /*  bundle multiple operations into a single transaction  */
         return db.transaction(async (tx) => {
-            /*  deactivate the sibling rows first, as only one may be active  */
-            if (changes.active === true)
+            /*  unmark the default sibling rows first, as only one may be the default  */
+            if (changes.default === true)
                 await tx.update(schema.channels)
-                    .set({ active: false, version: this.core.bump(schema.channels.version) })
-                    .where(eq(schema.channels.eventId, row.eventId))
+                    .set({ default: false, version: this.core.bump(schema.channels.version) })
+                    .where(and(
+                        eq(schema.channels.eventId, row.eventId),
+                        ne(schema.channels.channelId, id),
+                        eq(schema.channels.default, true)))
 
             /*  write the changes, version-checked (optimistic locking)  */
             const [ stored ] = await tx
@@ -110,8 +126,9 @@ export class ChannelDAO {
     }
 
     /*  delete a channel with its resources, rejecting the deletion of the
-        active one while other channels of the event exist (SPEC-DR
-        single-channel)  */
+        default one while other channels of the event exist (SPEC-DR
+        single-default), where the viewers of a deleted channel fall back to
+        the default one on their own (SPEC-DR initial-channel)  */
     async delete (session: Session, channel: Channel): Promise<void> {
         const db  = this.core.require()
         const id  = channel.channelId
@@ -122,11 +139,11 @@ export class ChannelDAO {
         /*  authorize the deletion on the stored row  */
         await this.core.authorize(session, "delete", "Channel", row)
 
-        /*  reject the deletion of the active row, as one has to stay active  */
-        if (row.active && (await db.query.channels.findFirst({
+        /*  reject the deletion of the default row, as one has to stay the default  */
+        if (row.default && (await db.query.channels.findFirst({
             where: and(eq(schema.channels.eventId, row.eventId), ne(schema.channels.channelId, id))
         })) !== undefined)
-            throw new Error(`Channel "${id}" is active and can be deleted only after activating another channel`)
+            throw new Error(`Channel "${id}" is the default and can be deleted only after marking another channel`)
 
         /*  delete the row, version-checked (optimistic locking)  */
         const [ stored ] = await db

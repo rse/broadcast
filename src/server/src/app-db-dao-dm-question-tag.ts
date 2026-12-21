@@ -46,6 +46,19 @@ export class QuestionTagDAO {
         return this.core.readable(session, "QuestionTag", rows)
     }
 
+    /*  read a question tag  */
+    async read (session: Session, questionTagId: string): Promise<QuestionTag | undefined> {
+        const db  = this.core.require()
+
+        /*  load the row, if it exists  */
+        const row = await db.query.questionTags.findFirst({ where: eq(schema.questionTags.questionTagId, questionTagId) })
+
+        /*  authorize the read on the stored row  */
+        if (row !== undefined)
+            await this.core.authorize(session, "read", "QuestionTag", row)
+        return row
+    }
+
     /*  update the changed attributes of a question tag  */
     async update (session: Session, questionTag: QuestionTag): Promise<QuestionTag> {
         const db      = this.core.require()

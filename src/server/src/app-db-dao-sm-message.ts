@@ -6,16 +6,9 @@
 
 import { and, eq }               from "drizzle-orm"
 import * as schema               from "./app-db-ddl.js"
-import type { MessageType, MessageState, Message } from "./app-db-types.js"
+import type { MessageState, Message } from "./app-db-types.js"
 import type { Session, Operation } from "./app-db-auth.js"
-import { MessageDAO }            from "./app-db-dao-dm-message.js"
-
-/*  the states a message of a type may use (SPEC-DR type-states)  */
-const typeStates: Record<MessageType, MessageState[]> = {
-    Question: [ "pending", "accepted", "rejected", "forwarded", "answered", "suspended" ],
-    Chat:     [ "pending", "accepted", "rejected" ],
-    Support:  [ "accepted" ]
-}
+import { MessageDAO, typeStates } from "./app-db-dao-dm-message.js"
 
 /*  the Data Access Object (DAO) of the SPEC-SM lifecycle Message
     (SPEC-SM-message): the moderation and presentation transitions accept,

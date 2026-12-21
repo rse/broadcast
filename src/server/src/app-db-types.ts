@@ -10,13 +10,14 @@
     realizing their n:m relations (each under the SPEC-DM entity name), the
     "Draft<Foo>" insert type of a row (attributes with a database default
     optional), and the "Graph<Foo>" type of a row with its optionally loaded
-    relations. They are independent of the simplified "broadcast-common"
-    Hello-World types.  */
+    relations. They are independent of the wire types of the client/server
+    contract in "broadcast-common".  */
 
 import type * as schema from "./app-db-ddl.js"
 
 /*  ==== ENUMERATIONS (SPEC-DM "enum(...)" attributes) ====================  */
 
+export type Language      = (typeof schema.languageEnum.enumValues)[number]
 export type EventState    = (typeof schema.eventStateEnum.enumValues)[number]
 export type NameDisplay   = (typeof schema.nameDisplayEnum.enumValues)[number]
 export type AlertState    = (typeof schema.alertStateEnum.enumValues)[number]
@@ -111,6 +112,7 @@ type Relations = {
         event:                 Graph<Event>
         resources:             Graph<Resource>[]
         statistics:            Graph<ChannelStatistic>[]
+        userStatistics:        Graph<UserStatistic>[]
     }
     Resource: {
         channel:               Graph<Channel>
@@ -167,6 +169,7 @@ type Relations = {
     UserStatistic: {
         event:                 Graph<Event>
         user:                  Graph<User> | null
+        channel:               Graph<Channel> | null
     }
     AgendaPointCorrespondingTag: {
         agendaPoint:           Graph<AgendaPoint>
