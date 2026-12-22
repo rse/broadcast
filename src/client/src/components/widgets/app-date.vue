@@ -11,7 +11,7 @@
         v-bind:locale="locale" v-bind:hour-cycle="24" v-bind:week-starts-on="1" v-bind:close-on-select="mode === 'date'"
         v-on:update:model-value="change">
         <DatePickerField v-slot="{ segments }"
-            class="flex items-center gap-[0.1rem] box-border px-[0.7rem] py-[0.3rem] border border-line rounded-[6px] bg-bg-1 text-fg-4 text-[0.95rem] focus-within:outline-2 focus-within:outline-acc focus-within:-outline-offset-1">
+            class="flex items-center gap-[0.1rem] box-border px-4 py-2 border border-border-light rounded-large bg-transparent text-text-primary font-sans text-body-0 hover:bg-controls-hover focus-within:outline-2 focus-within:outline-acc focus-within:-outline-offset-1">
             <template v-for="(item, i) of segments" v-bind:key="i">
                 <DatePickerInput v-if="item.part === 'literal'" v-bind:part="item.part" class="text-fg-2">
                     {{ item.value }}
@@ -22,8 +22,9 @@
                 </DatePickerInput>
             </template>
             <span class="flex-1"></span>
-            <DatePickerTrigger class="icon" v-bind:aria-label="$t('common.calendar')">
-                <i class="far fa-calendar"></i>
+            <DatePickerTrigger class="flex items-center p-[0px] border-0 bg-transparent text-icon-default hover:enabled:bg-transparent hover:enabled:text-controls-active"
+                v-bind:aria-label="$t('common.calendar')">
+                <i class="far fa-calendar text-(length:--spacing-icon-small)"></i>
             </DatePickerTrigger>
         </DatePickerField>
         <DatePickerContent class="menu p-3" v-bind:side-offset="4" align="end">
@@ -67,7 +68,7 @@ import {
 import {
     type DateValue, parseDate, parseAbsoluteToLocal, toCalendarDateTime, toZoned, getLocalTimeZone
 } from "@internationalized/date"
-import { state }            from "./app-store.js"
+import { state }            from "../../app-store.js"
 
 /*  a date or date-time field with a calendar (Reka UI DatePicker), whose
     value is an ISO date ("yyyy-mm-dd") or an ISO timestamp in UTC, shown

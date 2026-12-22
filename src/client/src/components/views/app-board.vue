@@ -79,10 +79,10 @@
 <script lang="ts">
 import { defineComponent, type PropType } from "vue"
 import type { API }         from "broadcast-common"
-import { state, full, ordered, updateEvent, type Message } from "./app-store.js"
-import AppStage             from "./app-stage.vue"
-import AppCard              from "./app-card.vue"
-import AppComposer          from "./app-composer.vue"
+import { state, full, ordered, updateEvent, type Message } from "../../app-store.js"
+import AppStage             from "../app-stage.vue"
+import AppCard              from "../app-card.vue"
+import AppComposer          from "../app-composer.vue"
 
 /*  the orders of the lanes  */
 const orders = [ "newest", "oldest", "likes" ] as const

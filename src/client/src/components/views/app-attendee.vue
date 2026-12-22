@@ -67,11 +67,11 @@
 import { defineComponent }  from "vue"
 import { TabsRoot, TabsList, TabsTrigger, TabsContent } from "reka-ui"
 import type { API }         from "broadcast-common"
-import { state, acceptInteraction, type Message } from "./app-store.js"
-import AppStage             from "./app-stage.vue"
-import AppStream            from "./app-stream.vue"
-import AppComposer          from "./app-composer.vue"
-import AppCheckbox          from "./app-checkbox.vue"
+import { state, acceptInteraction, type Message } from "../../app-store.js"
+import AppStage             from "../app-stage.vue"
+import AppStream            from "../app-stream.vue"
+import AppComposer          from "../app-composer.vue"
+import AppCheckbox          from "../widgets/app-checkbox.vue"
 
 /*  the filters of the interaction lanes (SPEC-UC chat-own-only)  */
 type Filter = "all" | "forwarded" | "answered" | "mine"

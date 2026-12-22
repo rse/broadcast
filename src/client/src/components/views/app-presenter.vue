@@ -63,8 +63,8 @@
 <script lang="ts">
 import { defineComponent }  from "vue"
 import type { API }         from "broadcast-common"
-import { state, full, ordered, transition, updateEvent, type Message } from "./app-store.js"
-import AppStage             from "./app-stage.vue"
+import { state, full, ordered, transition, updateEvent, type Message } from "../../app-store.js"
+import AppStage             from "../app-stage.vue"
 
 /*  the stage view of the presenter: the alert of the moderators, the
     forwarded questions in their order with the hints of the moderators,

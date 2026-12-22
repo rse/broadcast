@@ -25,7 +25,7 @@
 <script lang="ts">
 import { defineComponent }  from "vue"
 import { NumberFieldRoot, NumberFieldInput, NumberFieldIncrement, NumberFieldDecrement } from "reka-ui"
-import { state }            from "./app-store.js"
+import { state }            from "../../app-store.js"
 
 /*  a whole-number field with decrement and increment buttons (Reka UI
     NumberField), whose cleared value is NaN  */

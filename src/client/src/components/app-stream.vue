@@ -31,7 +31,7 @@
 
 <script lang="ts">
 import { defineComponent, type PropType } from "vue"
-import { state, role, type Message } from "./app-store.js"
+import { state, role, type Message } from "../app-store.js"
 import AppMessage           from "./app-message.vue"
 
 /*  the states in which a message is visible to every attendee  */

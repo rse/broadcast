@@ -76,7 +76,7 @@ import { DateTime }         from "luxon"
 import type { API }         from "broadcast-common"
 import {
     state, role, watchedChannel, playedResource, selectChannel, updateEvent
-} from "./app-store.js"
+} from "../app-store.js"
 
 /*  the stage of an event: the stream of the played resource, the agenda,
     and the selection of the channel (SPEC-DP video-sidebar)  */

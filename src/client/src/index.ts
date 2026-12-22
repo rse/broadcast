@@ -21,7 +21,7 @@ import               "tippy.js/dist/tippy.css"
 import App      from "./app.vue"
 import { i18n } from "./app-i18n.js"
 import { init } from "./app-store.js"
-import               "./app.css"
+import               "./styles/app.css"
 
 document.addEventListener("DOMContentLoaded", (ev: Event) => {
     (async () => {

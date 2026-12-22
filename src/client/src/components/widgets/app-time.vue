@@ -9,7 +9,7 @@
 <template>
     <TimeFieldRoot v-bind:id="id" v-bind:model-value="value" v-bind:locale="locale" v-bind:hour-cycle="24"
         v-slot="{ segments }"
-        class="flex items-center gap-[0.1rem] box-border px-[0.7rem] py-[0.45rem] border border-line rounded-[6px] bg-bg-1 text-fg-4 text-[0.95rem] focus-within:outline-2 focus-within:outline-acc focus-within:-outline-offset-1"
+        class="flex items-center gap-[0.1rem] box-border px-4 py-2 border border-border-light rounded-large bg-transparent text-text-primary font-sans text-body-0 hover:bg-controls-hover focus-within:outline-2 focus-within:outline-acc focus-within:-outline-offset-1"
         v-on:update:model-value="change">
         <template v-for="(item, i) of segments" v-bind:key="i">
             <TimeFieldInput v-if="item.part === 'literal'" v-bind:part="item.part" class="text-fg-2">
@@ -21,7 +21,7 @@
             </TimeFieldInput>
         </template>
         <span class="flex-1"></span>
-        <i class="far fa-clock text-fg-2"></i>
+        <i class="fas fa-chevron-down text-(length:--spacing-icon-small) text-icon-default" aria-hidden="true"></i>
     </TimeFieldRoot>
 </template>
 
@@ -29,7 +29,7 @@
 import { defineComponent }  from "vue"
 import { TimeFieldRoot, TimeFieldInput, type TimeValue } from "reka-ui"
 import { Time, parseTime }  from "@internationalized/date"
-import { state }            from "./app-store.js"
+import { state }            from "../../app-store.js"
 
 /*  a time-of-day field (Reka UI TimeField), whose value is an "HH:mm"
     string, empty while incomplete  */

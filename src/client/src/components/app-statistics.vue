@@ -121,7 +121,7 @@
 import { defineComponent }  from "vue"
 import { DateTime }         from "luxon"
 import type { API }         from "broadcast-common"
-import { state, loadStatistics } from "./app-store.js"
+import { state, loadStatistics } from "../app-store.js"
 
 /*  the series of the attendee curve: the open sessions and the active connections  */
 type Field = "numberOfSessionTokens" | "numberOfConnections"

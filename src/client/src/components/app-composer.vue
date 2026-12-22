@@ -66,8 +66,8 @@ import {
     DropdownMenuContent, DropdownMenuItem
 } from "reka-ui"
 import type { API }         from "broadcast-common"
-import { send, type Message } from "./app-store.js"
-import AppCheckbox          from "./app-checkbox.vue"
+import { send, type Message } from "../app-store.js"
+import AppCheckbox          from "./widgets/app-checkbox.vue"
 
 /*  the emojis the composer offers as its only enrichment (SPEC-IC one-tap-contribution)  */
 const emojis = [ "👍", "👏", "😀", "😂", "😍", "🤔", "😮", "😢", "🙏", "🎉", "❤️", "🔥" ]

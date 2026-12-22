@@ -14,7 +14,7 @@
     surfaces for the messages of others, an amber tint for moderator
     messages and the "under review" state, and a red tint for rejected input  */
 @theme {
-    --color-bg-1:      #ffffff;
+    --color-bg-1:      #f2f2f2;
     --color-bg-2:      #f4f5f7;
     --color-bg-3:      #eceef1;
     --color-fg-1:      #8a8f98;
@@ -39,6 +39,48 @@
     --color-iffy:      #b7791f;
     --color-risk:      #c53030;
     --font-sans:       "TypoPRO Source Sans Pro", sans-serif;
+
+    /*  the variables of the Figma design system  */
+    --color-text-primary:             #131313;
+    --color-text-secondary:           #575757;
+    --color-text-tertiary:            #9a9a9a;
+    --color-text-inverted:            #ffffff;
+    --color-icon-default:             #575757;
+    --color-border-light:             #cfcfcf;
+    --color-controls-active:          #14426f;
+    --color-controls-hover:           #0000001a;
+    --color-transparent:              #ffffff00;
+    --color-primitiv-blue-0:          #ebf5ff;
+    --color-primitiv-blue-4:          #2068b0;
+    --spacing-0:                      1px;
+    --spacing-1:                      4px;
+    --spacing-2:                      8px;
+    --spacing-3:                      12px;
+    --spacing-4:                      16px;
+    --spacing-5:                      24px;
+    --spacing-6:                      32px;
+    --spacing-icon-small:             16px;
+    --spacing-icon-medium:            24px;
+    --radius-small:                   8px;
+    --radius-medium:                  16px;
+    --radius-large:                   20px;
+    --text-h2:                        44px;
+    --text-h2--line-height:           1.2;
+    --text-h2--letter-spacing:        -0.01em;
+    --text-h2--font-weight:           700;
+    --text-h3:                        25px;
+    --text-h3--line-height:           1.2;
+    --text-h3--font-weight:           700;
+    --text-body-minus-2:              12px;
+    --text-body-minus-2--line-height: 1.45;
+    --text-body-minus-1:              14px;
+    --text-body-minus-1--line-height: 1.4;
+    --text-body-0:                    16px;
+    --text-body-0--line-height:       1.55;
+    --text-control-0:                 16px;
+    --text-control-0--line-height:    1.27;
+    --text-control-0--letter-spacing: 0.01em;
+    --text-control-0--font-weight:    500;
 }
 
 @layer base {
@@ -68,6 +110,15 @@
         --color-safe:      #60c090;
         --color-iffy:      #e0b050;
         --color-risk:      #f08080;
+        --color-text-primary:    var(--color-fg-5);
+        --color-text-secondary:  var(--color-fg-2);
+        --color-text-tertiary:   var(--color-fg-1);
+        --color-icon-default:    var(--color-fg-2);
+        --color-border-light:    var(--color-line);
+        --color-controls-active: var(--color-acc-fg);
+        --color-controls-hover:  #ffffff1a;
+        --color-primitiv-blue-0: var(--color-acc-bg);
+        --color-primitiv-blue-4: var(--color-acc-dark);
     }
 
     html,
@@ -116,13 +167,14 @@
         @apply px-[0.4rem] py-[0.2rem] border-transparent bg-transparent text-fg-2 hover:enabled:border-acc hover:enabled:text-acc;
     }
     .segmented {
-        @apply inline-flex p-[0.15rem] border border-line rounded-full;
+        @apply inline-flex items-center gap-0 border border-border-light rounded-large;
     }
     .segmented button {
-        @apply border-transparent bg-transparent text-fg-2 hover:enabled:border-acc;
+        @apply flex items-center justify-center px-3 py-2 border-transparent rounded-large bg-transparent text-text-secondary text-body-0;
+        @apply hover:enabled:border-transparent hover:enabled:bg-controls-hover hover:enabled:text-controls-active;
     }
     .segmented button.active {
-        @apply bg-bg-3 text-acc-fg font-bold;
+        @apply border-border-light bg-bg-1 text-controls-active font-bold hover:enabled:border-border-light hover:enabled:bg-bg-1;
     }
     .pill {
         @apply px-[0.7rem] py-[0.15rem] border border-line rounded-full bg-bg-1 text-fg-3 text-[0.85rem] hover:enabled:border-acc;

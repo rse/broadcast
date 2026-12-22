@@ -10,9 +10,9 @@
     <div class="flex flex-col gap-3 max-w-288 mx-auto my-0 p-4" v-if="event !== null">
         <!--  the lifecycle of the event (SPEC-UC publish-start-finish)  -->
         <div class="flex items-center gap-3">
-            <button class="w-[2.2rem] h-[2.2rem] rounded-[50%]" v-if="s.admin !== null"
-                v-tippy="$t('header.back')" v-on:click="back">
-                <i class="fas fa-chevron-left"></i>
+            <button type="button" class="flex items-center justify-center w-10 px-0 py-2 border-border-light rounded-large bg-transparent text-icon-default hover:enabled:border-border-light hover:enabled:bg-controls-hover hover:enabled:text-controls-active"
+                v-if="s.admin !== null" v-bind:aria-label="$t('header.back')" v-tippy="$t('header.back')" v-on:click="back">
+                <i class="fas fa-chevron-left text-(length:--spacing-icon-medium)"></i>
             </button>
             <h1 class="m-0 text-fg-5 text-[1.4rem]">{{ event.title }}</h1>
             <span class="chip">{{ $t(`state.${event.state}`) }}</span>
@@ -114,16 +114,16 @@ import { API }              from "broadcast-common"
 import {
     state, full, notify, updateEvent, transitionEvent, deleteEvent,
     exportEvent, exportMessages
-} from "./app-store.js"
-import * as Excel           from "./app-excel.js"
-import AppCheckbox          from "./app-checkbox.vue"
-import AppNumber            from "./app-number.vue"
-import AppDate              from "./app-date.vue"
-import AppSelect            from "./app-select.vue"
-import AppChannels          from "./app-channels.vue"
-import AppAgenda            from "./app-agenda.vue"
-import AppAccess            from "./app-access.vue"
-import AppStatistics        from "./app-statistics.vue"
+} from "../../app-store.js"
+import * as Excel           from "../../app-excel.js"
+import AppCheckbox          from "../widgets/app-checkbox.vue"
+import AppNumber            from "../widgets/app-number.vue"
+import AppDate              from "../widgets/app-date.vue"
+import AppSelect            from "../widgets/app-select.vue"
+import AppChannels          from "../app-channels.vue"
+import AppAgenda            from "../app-agenda.vue"
+import AppAccess            from "../app-access.vue"
+import AppStatistics        from "../app-statistics.vue"
 
 /*  the settings of the event the form edits, grouped by their concern,
     where the presenter alert and the active agenda point are steered live  */

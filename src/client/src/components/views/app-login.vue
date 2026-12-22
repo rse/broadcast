@@ -58,8 +58,8 @@
 <script lang="ts">
 import { defineComponent }  from "vue"
 import { DateTime }         from "luxon"
-import { state, challenge, login, watchAnonymously } from "./app-store.js"
-import AppCheckbox          from "./app-checkbox.vue"
+import { state, challenge, login, watchAnonymously } from "../../app-store.js"
+import AppCheckbox          from "../widgets/app-checkbox.vue"
 
 /*  the landing page of an event with the two-factor login (SPEC-DP
     two-factor-login) and its consent gate (SPEC-DP consent-gate), carrying

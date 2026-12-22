@@ -84,7 +84,7 @@ import {
     DropdownMenuRoot, DropdownMenuTrigger, DropdownMenuPortal,
     DropdownMenuContent, DropdownMenuItem
 } from "reka-ui"
-import { state, like, edit, remove, type Message } from "./app-store.js"
+import { state, like, edit, remove, type Message } from "../app-store.js"
 
 /*  a message bubble (SPEC-DP message-stream): own messages right-aligned
     in blue, moderator messages tinted amber, pending ones outlined, deleted

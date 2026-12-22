@@ -73,8 +73,8 @@
 <script lang="ts">
 import { defineComponent }  from "vue"
 import type { API }         from "broadcast-common"
-import { state, role, config, notify } from "./app-store.js"
-import AppSelect            from "./app-select.vue"
+import { state, role, config, notify } from "../app-store.js"
+import AppSelect            from "./widgets/app-select.vue"
 
 /*  the channels of the event with their resources (SPEC-DP master-detail,
     SPEC-UC switch-provider-failover), where the manager marks the default

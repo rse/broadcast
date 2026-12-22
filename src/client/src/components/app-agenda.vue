@@ -74,8 +74,8 @@
 <script lang="ts">
 import { defineComponent }  from "vue"
 import type { API }         from "broadcast-common"
-import { state, config }    from "./app-store.js"
-import AppCheckbox          from "./app-checkbox.vue"
+import { state, config }    from "../app-store.js"
+import AppCheckbox          from "./widgets/app-checkbox.vue"
 
 /*  the agenda of the event with the tags corresponding to its points, and
     the tag vocabulary of its questions, including the ones reserved for

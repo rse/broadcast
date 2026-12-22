@@ -79,8 +79,8 @@
 <script lang="ts">
 import { defineComponent }  from "vue"
 import type { API }         from "broadcast-common"
-import { state, config, notify, importAttendees } from "./app-store.js"
-import * as Excel           from "./app-excel.js"
+import { state, config, notify, importAttendees } from "../app-store.js"
+import * as Excel           from "../app-excel.js"
 
 /*  the roles the manager grants (SPEC-AM manager-roles)  */
 const roleTypes: API.RoleType[] = [ "Attendee", "Moderator", "Presenter", "Manager" ]

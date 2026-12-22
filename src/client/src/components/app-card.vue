@@ -97,7 +97,7 @@ import {
 import type { API }         from "broadcast-common"
 import {
     state, transition, annotate, retag, moveToSupport, reorder, type Message
-} from "./app-store.js"
+} from "../app-store.js"
 
 /*  the sentiment band boundaries of the pre-assessment chip  */
 const sentimentRisk = -0.1

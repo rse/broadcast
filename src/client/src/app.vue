@@ -42,13 +42,13 @@
 <script lang="ts">
 import { defineComponent }  from "vue"
 import { state }            from "./app-store.js"
-import AppHeader            from "./app-header.vue"
-import AppLogin             from "./app-login.vue"
-import AppOverview          from "./app-overview.vue"
-import AppAttendee          from "./app-attendee.vue"
-import AppBoard             from "./app-board.vue"
-import AppPresenter         from "./app-presenter.vue"
-import AppManager           from "./app-manager.vue"
+import AppHeader            from "./components/app-header.vue"
+import AppLogin             from "./components/views/app-login.vue"
+import AppOverview          from "./components/views/app-overview.vue"
+import AppAttendee          from "./components/views/app-attendee.vue"
+import AppBoard             from "./components/views/app-board.vue"
+import AppPresenter         from "./components/views/app-presenter.vue"
+import AppManager           from "./components/views/app-manager.vue"
 
 /*  the application shell: the header, the screen of the current view, the
     notices, and the indicator of a failed real-time connection  */
