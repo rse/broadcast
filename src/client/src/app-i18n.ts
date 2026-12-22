@@ -32,13 +32,14 @@ const en = {
         logout:   "Log out"
     },
     view: {
-        "attendee":       "Attendee",
-        "moderator":      "Moderator",
-        "moderator-chat": "Chat Moderation",
-        "moderator-qa":   "Q&A Moderation",
-        "presenter":      "Presenter",
-        "manager":        "Manager",
-        "administrator":  "Administrator"
+        "attendee":          "Attendee",
+        "moderator":         "Moderator",
+        "moderator-chat":    "Moderator Chat",
+        "moderator-qa":      "Moderator Q&A",
+        "moderator-support": "Moderator Support",
+        "presenter":         "Presenter",
+        "manager":           "Manager",
+        "administrator":     "Administrator"
     },
     state: {
         planning:  "planning",
@@ -130,8 +131,9 @@ const en = {
     filter: {
         all:       "All",
         forwarded: "Forwarded",
-        answered:  "Answered",
-        mine:      "Mine only"
+        answered:    "Answered",
+        mine:        "Mine only",
+        myQuestions: "My questions"
     },
     attendee: {
         consent: "I accept the information above.",
@@ -141,8 +143,11 @@ const en = {
     },
     stream: {
         empty:  "Nothing here yet.",
-        review: "under review",
-        unread: "{count} new message | {count} new messages"
+        review:          "under review",
+        unread:          "{count} new message | {count} new messages",
+        unreadQuestions: "{count} new question | {count} new questions",
+        new:             "new",
+        dismiss:         "Dismiss"
     },
     message: {
         you:        "You",
@@ -155,9 +160,12 @@ const en = {
         delete:     "Delete",
         deleted:    "This message was deleted.",
         translated: "translated from {lang}:",
-        edited:     "(edited)"
+        edited:     "(edited)",
+        editing:    "Edit message",
+        source:     "Original language {lang}:"
     },
     composer: {
+        tags:      "Tags",
         question:  "Ask a question…",
         message:   "Write a message…",
         replying:  "Replying to {name}",
@@ -171,6 +179,10 @@ const en = {
         raise:    "Raise",
         clear:    "Clear",
         appAdmin: "Administer {title}",
+        video:    "Video",
+        filter:   "Order and filter",
+        order:    "Order",
+        tags:     "Tags",
         sort: {
             newest: "Newest",
             oldest: "Oldest",
@@ -179,7 +191,18 @@ const en = {
     },
     alert: {
         raised:   "raised",
-        unraised: "clear"
+        unraised: "clear",
+        text:     "Message to the presenter",
+        erase:    "Erase the message",
+        toggle:   "Show the message to the presenter"
+    },
+    support: {
+        search:     "Search attendee",
+        name:       "type name",
+        unanswered: "unanswered",
+        answered:   "answered",
+        none:       "There are no support conversations.",
+        unread:     "{count} unanswered message | {count} unanswered messages"
     },
     lane: {
         rejected:  "Rejected",
@@ -197,6 +220,9 @@ const en = {
         risk:       "risk",
         tags:       "Tags",
         annotation: "Hint for the presenter",
+        note:       "Add note",
+        status:     "Change status",
+        quote:      "Show the whole quote",
         accept:     "Accept",
         reject:     "Reject",
         forward:    "Forward",
@@ -381,13 +407,14 @@ const de: typeof en = {
         logout:   "Abmelden"
     },
     view: {
-        "attendee":       "Teilnehmer",
-        "moderator":      "Moderator",
-        "moderator-chat": "Chat-Moderation",
-        "moderator-qa":   "Q&A-Moderation",
-        "presenter":      "Präsentator",
-        "manager":        "Manager",
-        "administrator":  "Administrator"
+        "attendee":          "Teilnehmer",
+        "moderator":         "Moderator",
+        "moderator-chat":    "Moderator-Chat",
+        "moderator-qa":      "Moderator-Q&A",
+        "moderator-support": "Moderator-Support",
+        "presenter":         "Präsentator",
+        "manager":           "Manager",
+        "administrator":     "Administrator"
     },
     state: {
         planning:  "in Planung",
@@ -479,8 +506,9 @@ const de: typeof en = {
     filter: {
         all:       "Alle",
         forwarded: "Weitergeleitet",
-        answered:  "Beantwortet",
-        mine:      "Nur meine"
+        answered:    "Beantwortet",
+        mine:        "Nur meine",
+        myQuestions: "Meine Fragen"
     },
     attendee: {
         consent: "Ich akzeptiere die obigen Informationen.",
@@ -490,8 +518,11 @@ const de: typeof en = {
     },
     stream: {
         empty:  "Hier ist noch nichts.",
-        review: "in Prüfung",
-        unread: "{count} neue Nachricht | {count} neue Nachrichten"
+        review:          "in Prüfung",
+        unread:          "{count} neue Nachricht | {count} neue Nachrichten",
+        unreadQuestions: "{count} neue Frage | {count} neue Fragen",
+        new:             "neu",
+        dismiss:         "Ausblenden"
     },
     message: {
         you:        "Sie",
@@ -504,9 +535,12 @@ const de: typeof en = {
         delete:     "Löschen",
         deleted:    "Diese Nachricht wurde gelöscht.",
         translated: "übersetzt aus {lang}:",
-        edited:     "(bearbeitet)"
+        edited:     "(bearbeitet)",
+        editing:    "Nachricht bearbeiten",
+        source:     "Originalsprache {lang}:"
     },
     composer: {
+        tags:      "Tags",
         question:  "Eine Frage stellen…",
         message:   "Eine Nachricht schreiben…",
         replying:  "Antwort an {name}",
@@ -520,6 +554,10 @@ const de: typeof en = {
         raise:    "Anzeigen",
         clear:    "Zurücknehmen",
         appAdmin: "{title} verwalten",
+        video:    "Video",
+        filter:   "Ordnen und filtern",
+        order:    "Reihenfolge",
+        tags:     "Tags",
         sort: {
             newest: "Neueste",
             oldest: "Älteste",
@@ -528,7 +566,18 @@ const de: typeof en = {
     },
     alert: {
         raised:   "angezeigt",
-        unraised: "keiner"
+        unraised: "keiner",
+        text:     "Nachricht an den Präsentator",
+        erase:    "Nachricht löschen",
+        toggle:   "Nachricht dem Präsentator anzeigen"
+    },
+    support: {
+        search:     "Teilnehmer suchen",
+        name:       "Name eingeben",
+        unanswered: "unbeantwortet",
+        answered:   "beantwortet",
+        none:       "Es gibt keine Support-Gespräche.",
+        unread:     "{count} unbeantwortete Nachricht | {count} unbeantwortete Nachrichten"
     },
     lane: {
         rejected:  "Abgelehnt",
@@ -546,6 +595,9 @@ const de: typeof en = {
         risk:       "riskant",
         tags:       "Tags",
         annotation: "Hinweis für den Präsentator",
+        note:       "Notiz hinzufügen",
+        status:     "Status ändern",
+        quote:      "Ganzes Zitat zeigen",
         accept:     "Annehmen",
         reject:     "Ablehnen",
         forward:    "Weiterleiten",

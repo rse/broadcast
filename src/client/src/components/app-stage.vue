@@ -7,62 +7,60 @@
 -->
 
 <template>
-    <section class="flex flex-col gap-3 p-4 rounded-[12px] bg-stage-bg" v-if="s.event !== null">
-        <div class="flex items-baseline gap-8">
-            <span class="flex-1 text-fg-5 text-[1.1rem] font-bold">{{ s.event.title }}</span>
-            <span class="text-fg-2 text-[0.9rem]">{{ $t("stage.begin") }} {{ formatTime(s.event.begin) }}</span>
-            <span class="text-fg-2 text-[0.9rem]">{{ $t("stage.end") }} {{ formatTime(s.event.end) }}</span>
-        </div>
-
-        <!--  the 16:9 frame of the played resource, cross-faded on a switch (SPEC-VD imagery, motion)  -->
-        <div class="relative aspect-video overflow-hidden rounded-[12px] bg-black">
-            <transition
-                enter-active-class="transition-opacity duration-180 ease-[ease]"
-                leave-active-class="transition-opacity duration-180 ease-[ease]"
-                enter-from-class="opacity-0"
-                leave-to-class="opacity-0"
-                mode="out-in">
-                <iframe class="w-full h-full border-none"
-                    v-if="url !== null" v-bind:key="url" v-bind:src="url" v-bind:title="s.event.title"
-                    allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
-                    allowfullscreen></iframe>
-                <div class="flex flex-col items-center justify-center gap-2 h-full text-[#a0a0a0]" v-else>
-                    <i class="fas fa-video-slash text-[2rem]"></i>
-                    {{ $t("stage.nostream") }}
-                </div>
-            </transition>
-            <span class="absolute top-3 left-3 px-[0.6rem] py-[0.15rem] rounded-full bg-[rgb(0_0_0/55%)] text-white text-[0.8rem]"
-                v-if="channel !== undefined">{{ channel.name }}</span>
-        </div>
-
-        <!--  the agenda with its active point (SPEC-UC steer-presenter-agenda)  -->
-        <div class="flex gap-[0.15rem]" v-if="!compact && s.agenda.length > 0">
-            <button class="flex-1 p-2 border-none rounded-none [clip-path:polygon(0_0,calc(100%_-_1rem)_0,100%_50%,calc(100%_-_1rem)_100%,0_100%,1rem_50%)] first:[clip-path:polygon(0_0,calc(100%_-_1rem)_0,100%_50%,calc(100%_-_1rem)_100%,0_100%)] disabled:opacity-100 disabled:cursor-default"
-                v-for="(point, i) of s.agenda" v-bind:key="point.agendaPointId"
-                v-bind:class="point.agendaPointId === s.event.activeAgendaPointId ? 'bg-acc-dark text-white' : (i < activeIndex ? 'bg-bg-3 text-fg-3' : 'bg-acc-bg text-fg-3')"
-                v-bind:disabled="!steering" v-tippy="point.text" v-on:click="activate(point.agendaPointId)">
-                {{ i + 1 }}
-            </button>
-        </div>
-        <div class="flex flex-wrap justify-between gap-4" v-if="!compact">
-            <div>
-                <div v-for="point of nearby" v-bind:key="point.agendaPointId"
-                    v-bind:class="point.agendaPointId === s.event.activeAgendaPointId ? 'text-fg-5 font-bold' : 'text-fg-2'">
-                    <span class="mr-2">{{ s.agenda.indexOf(point) + 1 }} / {{ s.agenda.length }}:</span>
-                    {{ point.text }}
-                </div>
+    <section class="flex flex-col rounded-large bg-primitiv-blue-0" v-if="s.event !== null">
+        <!--  the title and the times of the event  -->
+        <div class="flex items-start gap-6 px-4 py-6">
+            <span class="flex-1 min-w-0 text-body-0 font-bold text-lumo-header-text-color">{{ s.event.title }}</span>
+            <div class="flex shrink-0 items-center gap-6 text-body-minus-1 text-text-secondary">
+                <span class="px-2 py-1">{{ $t("stage.begin") }} {{ formatTime(s.event.begin) }}</span>
+                <span class="px-2 py-1">{{ $t("stage.end") }} {{ formatTime(s.event.end) }}</span>
             </div>
-            <div class="flex flex-col items-end gap-[0.4rem]" v-if="s.channels.length > 1">
-                <div class="segmented">
-                    <button v-for="c of s.channels" v-bind:key="c.channelId"
-                        v-bind:class="{ active: channel !== undefined && c.channelId === channel.channelId }"
-                        v-on:click="select(c.channelId)">
+        </div>
+
+        <!--  the 16:9 frame of the played resource, cross-faded on a switch (SPEC-VD imagery,
+              motion), with the progress of the agenda below (SPEC-UC steer-presenter-agenda)  -->
+        <div class="flex flex-col rounded-large bg-primitiv-blue-1">
+            <div class="relative aspect-video overflow-hidden rounded-large bg-black">
+                <transition
+                    enter-active-class="transition-opacity duration-180 ease-[ease]"
+                    leave-active-class="transition-opacity duration-180 ease-[ease]"
+                    enter-from-class="opacity-0"
+                    leave-to-class="opacity-0"
+                    mode="out-in">
+                    <iframe class="w-full h-full border-none"
+                        v-if="url !== null" v-bind:key="url" v-bind:src="url" v-bind:title="s.event.title"
+                        allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+                        allowfullscreen></iframe>
+                    <div class="flex flex-col items-center justify-center gap-2 h-full text-[#a0a0a0]" v-else>
+                        <i class="fas fa-video-slash text-[2rem]"></i>
+                        {{ $t("stage.nostream") }}
+                    </div>
+                </transition>
+                <span class="absolute top-3 left-3 px-[0.6rem] py-[0.15rem] rounded-full bg-[rgb(0_0_0/55%)] text-white text-[0.8rem]"
+                    v-if="channel !== undefined">{{ channel.name }}</span>
+            </div>
+            <app-stepper v-if="!compact && agenda.length > 0"
+                v-bind:points="agenda" v-bind:active-id="s.event.activeAgendaPointId" v-bind:steering="steering"
+                v-on:activate="activate"></app-stepper>
+        </div>
+
+        <!--  the agenda around its active point, and the selection of the channel (Figma "Track-switcher")  -->
+        <div class="flex items-start gap-4 px-4 py-6" v-if="!compact && (agenda.length > 0 || s.channels.length > 1)">
+            <app-stage-agenda class="flex-1" v-bind:points="agenda" v-bind:active-id="s.event.activeAgendaPointId"></app-stage-agenda>
+            <div class="flex shrink-0 items-start" v-if="s.channels.length > 1">
+                <div class="flex flex-col items-center gap-4" v-for="(c, i) of s.channels" v-bind:key="c.channelId">
+                    <button type="button" class="px-3 py-2 border border-primitiv-blue-2 text-body-0 hover:enabled:border-primitiv-blue-2 hover:enabled:bg-primitiv-blue-1"
+                        v-bind:class="[
+                            i === 0 ? 'rounded-l-large rounded-r-none' : 'border-l-0 rounded-none',
+                            i === s.channels.length - 1 ? 'rounded-r-large' : '',
+                            selected(c) ? 'bg-primitiv-blue-1 text-text-inverted font-bold' : 'bg-transparent text-primitiv-blue-5'
+                        ]"
+                        v-bind:aria-pressed="selected(c)" v-on:click="select(c.channelId)">
                         {{ c.name }}
                     </button>
-                </div>
-                <div class="flex gap-6 text-fg-2 text-[0.9rem]" v-if="viewers !== null">
-                    <span v-for="c of s.channels" v-bind:key="c.channelId">
-                        <i class="fas fa-eye"></i> {{ viewers[c.channelId] ?? 0 }}
+                    <span class="flex items-center gap-2 px-2 py-1 text-body-minus-1 text-primitiv-blue-5" v-if="viewers !== null">
+                        <i class="far fa-eye text-(length:--spacing-icon-small)"></i>
+                        {{ viewers[c.channelId] ?? 0 }}
                     </span>
                 </div>
             </div>
@@ -77,11 +75,15 @@ import type { API }         from "broadcast-common"
 import {
     state, role, watchedChannel, playedResource, selectChannel, updateEvent
 } from "../app-store.js"
+import AppStepper           from "./app-stepper.vue"
+import AppStageAgenda       from "./app-stage-agenda.vue"
 
-/*  the stage of an event: the stream of the played resource, the agenda,
-    and the selection of the channel (SPEC-DP video-sidebar)  */
+/*  the stage of an event (Figma "Stream Content"): the stream of the
+    played resource, the progress and the agenda, and the selection of
+    the channel (SPEC-DP video-sidebar)  */
 export default defineComponent({
     name: "AppStage",
+    components: { AppStepper, AppStageAgenda },
     props: {
         compact: { type: Boolean, default: false }
     },
@@ -101,15 +103,9 @@ export default defineComponent({
             return playedResource()?.url ?? null
         },
 
-        /*  the position of the active agenda point  */
-        activeIndex (): number {
-            return this.s.agenda.findIndex((point) => point.agendaPointId === this.s.event?.activeAgendaPointId)
-        },
-
-        /*  the agenda points around the active one  */
-        nearby (): API.AgendaPoint[] {
-            const index = Math.max(0, this.activeIndex)
-            return this.s.agenda.slice(Math.max(0, index - 1), index + 2)
+        /*  the agenda in its order  */
+        agenda (): API.AgendaPoint[] {
+            return this.s.agenda.toSorted((a, b) => a.orderPosition - b.orderPosition)
         },
 
         /*  whether the session advances the agenda (SPEC-AM moderator-steer-presenter)  */
@@ -132,6 +128,11 @@ export default defineComponent({
         /*  format a timestamp as a time of day  */
         formatTime (iso: string): string {
             return DateTime.fromISO(iso).setLocale(this.s.language).toLocaleString(DateTime.TIME_SIMPLE)
+        },
+
+        /*  whether a channel is the watched one  */
+        selected (c: API.Channel): boolean {
+            return this.channel !== undefined && c.channelId === this.channel.channelId
         },
 
         /*  watch another channel  */

@@ -1,0 +1,15 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="AI-label" clip-path="url(#clip0_0_215)">
+<rect width="16" height="16" fill="white" fill-opacity="0.01"/>
+<g id="Vector">
+<path d="M9.5 10.5V9.5H10V6H9.5V5H11.5V6H11V9.5H11.5V10.5H9.5Z" fill="#B06820"/>
+<path d="M7.75025 10.5H8.75025L7 5H5.5L3.7517 10.5H4.7511L5.052 9.5H7.44105L7.75025 10.5ZM5.3529 8.5L6.1671 5.79445L6.29505 5.79325L7.13185 8.50005L5.3529 8.5Z" fill="#B06820"/>
+<path d="M16 16H0V0H16V16ZM1 15H15V1H1V15Z" fill="#B06820"/>
+</g>
+</g>
+<defs>
+<clipPath id="clip0_0_215">
+<rect width="16" height="16" fill="white"/>
+</clipPath>
+</defs>
+</svg>

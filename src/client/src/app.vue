@@ -19,6 +19,7 @@
             <app-attendee v-else-if="s.view === 'attendee'"></app-attendee>
             <app-board v-else-if="s.view === 'moderator-chat'" mode="chat"></app-board>
             <app-board v-else-if="s.view === 'moderator-qa'" mode="qa"></app-board>
+            <app-support v-else-if="s.view === 'moderator-support'"></app-support>
             <app-presenter v-else-if="s.view === 'presenter'"></app-presenter>
             <app-manager v-else-if="s.view === 'manager'"></app-manager>
         </main>
@@ -47,6 +48,7 @@ import AppLogin             from "./components/views/app-login.vue"
 import AppOverview          from "./components/views/app-overview.vue"
 import AppAttendee          from "./components/views/app-attendee.vue"
 import AppBoard             from "./components/views/app-board.vue"
+import AppSupport           from "./components/views/app-support.vue"
 import AppPresenter         from "./components/views/app-presenter.vue"
 import AppManager           from "./components/views/app-manager.vue"
 
@@ -60,6 +62,7 @@ export default defineComponent({
         AppOverview,
         AppAttendee,
         AppBoard,
+        AppSupport,
         AppPresenter,
         AppManager
     },

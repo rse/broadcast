@@ -52,6 +52,29 @@
     --color-transparent:              #ffffff00;
     --color-primitiv-blue-0:          #ebf5ff;
     --color-primitiv-blue-4:          #2068b0;
+    --color-bg-0:                     #ffffff;
+    --color-border-dark:              #575757;
+    --color-chat-default:             #f4f4f4;
+    --color-lumo-header-text-color:   #131313;
+    --color-primitiv-white:           #ffffff;
+    --color-primitiv-grey-0:          #f4f4f4;
+    --color-primitiv-grey-2:          #bababa;
+    --color-primitiv-grey-5:          #575757;
+    --color-primitiv-blue-1:          #c2dbf4;
+    --color-primitiv-blue-2:          #81b5e8;
+    --color-primitiv-blue-3:          #408edc;
+    --color-primitiv-blue-5:          #14426f;
+    --color-primitiv-blue-6:          #0c2844;
+    --color-brown-0:                  #ffebd2;
+    --color-brown-1:                  #f4dbc2;
+    --color-brown-4:                  #b06820;
+    --color-brown-5:                  #6f4214;
+    --color-sentiment-good:           #008b5b;
+    --color-sentiment-good-light:     #d7f3e9;
+    --color-sentiment-amber:          #b06820;
+    --color-sentiment-bad:            #e10000;
+    --color-sentiment-bad-light:      #ffe6e6;
+    --font-family:                    "Carnac";
     --spacing-0:                      1px;
     --spacing-1:                      4px;
     --spacing-2:                      8px;
@@ -59,6 +82,7 @@
     --spacing-4:                      16px;
     --spacing-5:                      24px;
     --spacing-6:                      32px;
+    --spacing-7:                      48px;
     --spacing-icon-small:             16px;
     --spacing-icon-medium:            24px;
     --radius-small:                   8px;
@@ -81,6 +105,9 @@
     --text-control-0--line-height:    1.27;
     --text-control-0--letter-spacing: 0.01em;
     --text-control-0--font-weight:    500;
+    --text-p-paragraph:               16px;
+    --text-p-paragraph--line-height:  1.2;
+    --text-p-paragraph--letter-spacing: -0.03em;
 }
 
 @layer base {
@@ -119,6 +146,30 @@
         --color-controls-hover:  #ffffff1a;
         --color-primitiv-blue-0: var(--color-acc-bg);
         --color-primitiv-blue-4: var(--color-acc-dark);
+
+        /*  the Figma primitives, mapped onto the dark palette  */
+        --color-bg-0:                   var(--color-bg-2);
+        --color-chat-default:           var(--color-bg-3);
+        --color-border-dark:            var(--color-fg-1);
+        --color-lumo-header-text-color: var(--color-fg-5);
+        --color-primitiv-white:         var(--color-bg-2);
+        --color-primitiv-grey-0:        var(--color-bg-2);
+        --color-primitiv-grey-2:        var(--color-line);
+        --color-primitiv-grey-5:        var(--color-fg-2);
+        --color-primitiv-blue-1:        var(--color-acc-dark);
+        --color-primitiv-blue-2:        var(--color-acc-dark);
+        --color-primitiv-blue-3:        var(--color-acc);
+        --color-primitiv-blue-5:        var(--color-acc-fg);
+        --color-primitiv-blue-6:        var(--color-acc-fg);
+        --color-brown-0:                var(--color-mod-bg);
+        --color-brown-1:                var(--color-mod-bg);
+        --color-brown-4:                var(--color-iffy);
+        --color-brown-5:                var(--color-mod-fg);
+        --color-sentiment-good:         var(--color-safe);
+        --color-sentiment-good-light:   var(--color-bg-3);
+        --color-sentiment-amber:        var(--color-iffy);
+        --color-sentiment-bad:          var(--color-risk);
+        --color-sentiment-bad-light:    var(--color-reject-bg);
     }
 
     html,
@@ -201,6 +252,11 @@
     }
     .menu-item {
         @apply flex items-center gap-2 px-3 py-[0.35rem] rounded-[4px] text-fg-4 cursor-pointer outline-none data-highlighted:bg-acc-bg;
+    }
+
+    /*  the thin scrollbar of the lanes and lists of the moderator boards  */
+    .scroll {
+        @apply overflow-y-auto [scrollbar-width:thin] [scrollbar-color:var(--color-primitiv-grey-2)_transparent];
     }
 
     /*  the tabs of the attendee sidebar and of the configuration  */

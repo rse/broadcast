@@ -15,8 +15,8 @@ import * as NLP                      from "./app-nlp.js"
 const brokerUrl = "wss://127.0.0.1:8443/pr/api/client/"
 
 /*  the views of an event, one per working mode of the SPEC-UP User Personas,
-    where the moderators split the chat and the Q&A by convention only  */
-export type View = "attendee" | "moderator-chat" | "moderator-qa" | "presenter" | "manager"
+    where the moderators split the chat, the Q&A, and the support by convention only  */
+export type View = "attendee" | "moderator-chat" | "moderator-qa" | "moderator-support" | "presenter" | "manager"
 
 /*  a message as a session sees it: the public form for an attendee, the
     full form for the operators  */
@@ -32,11 +32,12 @@ type Route = { eventId: string | null, user: string | null, token: string | null
 
 /*  the session roles of the views  */
 const viewRole: Record<View, API.SessionRole> = {
-    "attendee":       "attendee",
-    "moderator-chat": "moderator",
-    "moderator-qa":   "moderator",
-    "presenter":      "presenter",
-    "manager":        "manager"
+    "attendee":          "attendee",
+    "moderator-chat":    "moderator",
+    "moderator-qa":      "moderator",
+    "moderator-support": "moderator",
+    "presenter":         "presenter",
+    "manager":           "manager"
 }
 
 /*  the logger and the messaging layer of the client  */
@@ -176,13 +177,13 @@ export const full = (event: API.Event | API.EventPublic | null): event is API.Ev
 /*  the views a login or the administrator may use  */
 export const views = (): View[] => {
     if (state.admin !== null || state.login?.roles.includes("administrator") === true)
-        return [ "attendee", "moderator-chat", "moderator-qa", "presenter", "manager" ]
+        return [ "attendee", "moderator-chat", "moderator-qa", "moderator-support", "presenter", "manager" ]
     const roles = state.login?.roles ?? []
     const result: View[] = []
     if (roles.includes("attendee"))
         result.push("attendee")
     if (roles.includes("moderator"))
-        result.push("moderator-chat", "moderator-qa")
+        result.push("moderator-chat", "moderator-qa", "moderator-support")
     if (roles.includes("presenter"))
         result.push("presenter")
     if (roles.includes("manager"))

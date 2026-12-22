@@ -7,39 +7,48 @@
 -->
 
 <template>
-    <form class="flex flex-col gap-[0.35rem] px-3 py-2 border border-line rounded-[6px] bg-bg-1" v-on:submit.prevent="submit">
-        <div class="flex justify-between">
-            <span class="label">{{ $t("message.you") }}<template v-if="moderator"> · {{ $t("view.moderator") }}</template></span>
-            <span class="text-[0.8rem] text-acc-fg" v-if="replyTo !== null">
-                {{ $t("composer.replying", { name: replyTo.senderName }) }}
-                <button type="button" class="icon" v-bind:aria-label="$t('common.cancel')" v-on:click="$emit('cancel-reply')">
-                    <i class="fas fa-xmark"></i>
+    <form class="flex shrink-0 flex-col overflow-hidden border border-border-light rounded-small bg-bg-0" v-on:submit.prevent="submit">
+        <!--  the sender, and the message a reply answers  -->
+        <div class="flex items-center gap-1 px-3 py-2 text-body-minus-2 text-text-secondary">
+            <span class="flex-1">{{ $t("message.you") }}<template v-if="moderator"> · <span class="font-bold text-brown-5">{{ $t("view.moderator") }}</span></template></span>
+            <span class="flex items-center gap-1 min-w-0 text-controls-active" v-if="replyTo !== null">
+                <span class="truncate">{{ $t("composer.replying", { name: replyTo.senderName }) }}</span>
+                <button type="button" class="flex items-center p-1 border-none rounded-large bg-transparent text-icon-default hover:enabled:bg-controls-hover"
+                    v-bind:aria-label="$t('common.cancel')" v-on:click="$emit('cancel-reply')">
+                    <i class="fas fa-xmark text-(length:--spacing-icon-small)"></i>
                 </button>
             </span>
         </div>
-        <textarea class="px-0 py-1 border-none resize-none focus:outline-none"
+        <textarea class="px-3 py-1 border-none rounded-none bg-transparent text-body-0 text-text-primary placeholder:text-text-tertiary resize-none focus:outline-none"
             rows="2" v-model="text" v-bind:placeholder="$t(type === 'Question' ? 'composer.question' : 'composer.message')"
+            v-bind:aria-label="$t(type === 'Question' ? 'composer.question' : 'composer.message')"
             v-bind:disabled="disabled" v-bind:maxlength="4000" v-on:keydown.enter.exact.prevent="submit"></textarea>
-        <div class="flex flex-wrap items-center gap-[0.35rem]" v-if="type === 'Question' && tags.length > 0">
-            <template v-for="group of groups" v-bind:key="group">
-                <span class="label" v-if="group !== ''">{{ group }}:</span>
-                <button type="button" class="pill" v-for="tag of tags.filter((t) => t.group === group)"
-                    v-bind:key="tag.questionTagId" v-bind:class="{ active: selected.includes(tag.questionTagId) }"
-                    v-on:click="toggleTag(tag.questionTagId)">
-                    {{ tag.text }}
-                </button>
-            </template>
+        <div class="flex flex-wrap items-center gap-2 px-3 py-2" v-if="shownTags.length > 0">
+            <app-tag interactive small v-for="tag of shownTags" v-bind:key="tag.questionTagId"
+                v-bind:active="selected.includes(tag.questionTagId)" v-on:toggle="toggleTag(tag.questionTagId)">
+                {{ tag.text }}
+            </app-tag>
         </div>
-        <div class="flex items-center gap-2">
-            <label class="flex items-center gap-[0.35rem] text-[0.85rem]" v-if="anonymous">
+
+        <!--  the tag groups of a question (Figma "tag-filter"), the anonymous sending,
+              the sender name of a moderator, the emojis, and the sending  -->
+        <div class="flex flex-wrap items-center gap-2" v-bind:class="tabbed ? 'border-t border-border-light' : 'pl-3'">
+            <button type="button" class="flex items-center p-4 border-0 border-b-3 border-transparent rounded-none bg-transparent text-body-0 hover:enabled:border-transparent hover:enabled:text-controls-active"
+                v-for="group of tabbed ? groups : []" v-bind:key="group"
+                v-bind:class="group === openGroup ? 'border-controls-active text-controls-active hover:enabled:border-controls-active' : 'text-text-secondary'"
+                v-bind:aria-expanded="group === openGroup" v-bind:disabled="disabled"
+                v-on:click="openGroup = group === openGroup ? null : group">
+                {{ group === "" ? $t("composer.tags") : group }}
+            </button>
+            <label class="flex items-center gap-[0.35rem] text-body-minus-1 text-text-secondary" v-if="anonymous">
                 <app-checkbox v-model="asAnonymous" /> {{ $t("composer.anonymous") }}
             </label>
-            <input class="w-40 px-2 py-[0.2rem] text-[0.85rem]" v-if="moderator" v-model="senderName" v-bind:aria-label="$t('composer.sender')" />
+            <input class="w-32 min-w-0 px-2 py-[0.2rem] text-body-minus-2" v-if="moderator" v-model="senderName" v-bind:aria-label="$t('composer.sender')" />
             <span class="flex-1"></span>
             <DropdownMenuRoot>
-                <DropdownMenuTrigger class="px-[0.4rem] py-[0.2rem] border-none bg-transparent text-fg-2"
+                <DropdownMenuTrigger class="flex items-center justify-center size-8 p-2 border-none rounded-none bg-transparent text-icon-default hover:enabled:bg-controls-hover"
                     v-bind:disabled="disabled" v-bind:aria-label="$t('composer.emoji')">
-                    <i class="far fa-face-smile"></i>
+                    <i class="far fa-face-smile text-(length:--spacing-icon-small)"></i>
                 </DropdownMenuTrigger>
                 <DropdownMenuPortal>
                     <DropdownMenuContent class="menu grid grid-cols-[repeat(6,2rem)]" align="end">
@@ -51,9 +60,11 @@
                     </DropdownMenuContent>
                 </DropdownMenuPortal>
             </DropdownMenuRoot>
-            <button class="icon" type="submit" v-bind:disabled="disabled || text.trim() === '' || busy"
+            <span class="self-stretch w-px my-2 bg-border-light"></span>
+            <button class="flex items-center justify-center size-8 p-2 border-none rounded-none bg-transparent text-icon-default hover:enabled:bg-controls-hover hover:enabled:text-controls-active" type="submit"
+                v-bind:disabled="disabled || text.trim() === '' || busy"
                 v-bind:aria-label="$t('composer.send')">
-                <i class="fas fa-paper-plane"></i>
+                <i class="fas fa-paper-plane text-(length:--spacing-icon-small)"></i>
             </button>
         </div>
     </form>
@@ -67,6 +78,7 @@ import {
 } from "reka-ui"
 import type { API }         from "broadcast-common"
 import { send, type Message } from "../app-store.js"
+import AppTag               from "./app-tag.vue"
 import AppCheckbox          from "./widgets/app-checkbox.vue"
 
 /*  the emojis the composer offers as its only enrichment (SPEC-IC one-tap-contribution)  */
@@ -80,7 +92,7 @@ export default defineComponent({
     components: {
         DropdownMenuRoot, DropdownMenuTrigger, DropdownMenuPortal,
         DropdownMenuContent, DropdownMenuItem,
-        AppCheckbox
+        AppTag, AppCheckbox
     },
     props: {
         type:      { type: String as PropType<API.MessageType>, required: true },
@@ -98,13 +110,28 @@ export default defineComponent({
             selected:    [] as string[],
             asAnonymous: false,
             senderName:  "Moderator",
-            busy:        false
+            busy:        false,
+            openGroup:   null as string | null
         }
     },
     computed: {
         /*  the tag groups  */
         groups (): string[] {
             return [ ...new Set(this.tags.map((tag) => tag.group)) ]
+        },
+
+        /*  whether the tags of a question are offered by their groups  */
+        tabbed (): boolean {
+            return this.type === "Question" && this.tags.length > 0
+        },
+
+        /*  the tags of the opened group, else the selected ones  */
+        shownTags (): API.QuestionTag[] {
+            if (!this.tabbed)
+                return []
+            return this.openGroup === null ?
+                this.tags.filter((tag) => this.selected.includes(tag.questionTagId)) :
+                this.tags.filter((tag) => tag.group === this.openGroup)
         }
     },
     methods: {

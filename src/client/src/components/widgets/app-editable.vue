@@ -19,6 +19,7 @@
             <EditableInput v-bind:as="multiline ? 'textarea' : 'input'"
                 class="flex-1 box-border min-w-0 w-full m-[0px] border-0 rounded-none bg-transparent text-text-primary font-sans text-body-0 outline-none focus:outline-none read-only:bg-transparent placeholder:text-text-tertiary"
                 v-bind:class="multiline ? 'min-h-20 px-3 py-2 resize-y' : 'min-h-[calc(1.55em+16px)] px-4 py-2'" />
+            <i class="shrink-0 self-center pr-4 text-(length:--spacing-icon-small) text-icon-default" v-if="icon !== ''" v-bind:class="icon"></i>
         </EditableArea>
     </EditableRoot>
 </template>
@@ -28,8 +29,8 @@ import { defineComponent }  from "vue"
 import { EditableRoot, EditableArea, EditablePreview, EditableInput } from "reka-ui"
 
 /*  a text field (Reka UI Editable) in the shape of the design system,
-    single-line or multi-line, which takes over its value on leaving it
-    (and, if single-line, on pressing Enter)  */
+    single-line or multi-line, optionally with a trailing icon, which takes
+    over its value on leaving it (and, if single-line, on pressing Enter)  */
 export default defineComponent({
     name: "AppEditable",
     components: { EditableRoot, EditableArea, EditablePreview, EditableInput },
@@ -38,6 +39,7 @@ export default defineComponent({
         id:          { type: String, default: undefined },
         placeholder: { type: String, default: "" },
         multiline:   { type: Boolean, default: false },
+        icon:        { type: String, default: "" },
         disabled:    { type: Boolean, default: false }
     },
     emits: [ "update:modelValue" ],
